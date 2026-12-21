@@ -9,12 +9,14 @@ export const TUNING = {
   /** The universe: the industry's all-time films (per genre) and legacy points. */
   universe: {
     /** The industry's biggest film per genre ($K, ± jitter); each next one is `decay` × the previous. */
-    genreRecord: { action: 2_100_000, scifi: 1_900_000, fantasy: 1_700_000, comedy: 900_000, thriller: 800_000, horror: 700_000, romance: 600_000, drama: 450_000 } as Record<string, number>,
-    recordJitter: 0.15, decay: 0.62, filmsPerGenre: 6, topN: 10,
+    genreRecord: { action: 2_600_000, scifi: 2_300_000, fantasy: 2_000_000, comedy: 1_300_000, thriller: 1_200_000, horror: 1_100_000, romance: 1_100_000, drama: 1_000_000 } as Record<string, number>,
+    /** The 20th film of each genre ($K): the bar to enter a genre's chart. */
+    genreFloor: { action: 650_000, scifi: 580_000, fantasy: 520_000, comedy: 300_000, thriller: 280_000, horror: 230_000, romance: 300_000, drama: 280_000 } as Record<string, number>,
+    recordJitter: 0.15, filmsPerGenre: 20, topN: 10,
     legacy: {
       grade: { A: 12, B: 7, C: 3, D: 1, F: 0 } as Record<string, number>,
       win: 4, nomination: 1, masterpiece: 20,
-      allTime: 100, topTen: 35, genreRecord: 25, careerBest: 3, ratingRecord: 25,
+      allTime: 100, topTen: 40, genreRecord: 35, genreTop3: 22, genreTop10: 12, genreTop20: 5, careerBest: 3, ratingRecord: 25,
     },
   },
   /** Portrait art: the strongest skill picks the expression when at least this high, else calm. */
@@ -268,6 +270,8 @@ export const TUNING = {
     criticsShare: 0.2, fxPerPoint: 3,
     /** Per-category shift, so every category is equally hard to reach (raw drivers run on different scales). */
     offset: { picture: -14, director: -10, lead: 6, supporting: 6, screenplay: -21, cinematography: 1, editing: -3, score: -6, vfx: -13, design: 4 } as Record<string, number>,
+    /** The genre awards (Golden Reels): a field this much weaker than the academy's. */
+    genreShow: { fieldShift: -5 },
     /** A much-loved film lifts all its categories (Best Picture driver above `from`). */
     halo: { from: 64, perPoint: 0.6 },
     /** Original score: the music package's bonus. */
@@ -577,7 +581,7 @@ export const TUNING = {
     sleeperBonus: 0.08,
     /** Word of mouth: a rare surprise hit (chance per film with at least minPublic audience). */
     /** Box office eases off above `knee` and never passes `cap` ($K): records stay records. */
-    boxOfficeCap: { knee: 1_000_000, cap: 3_000_000 },
+    boxOfficeCap: { knee: 900_000, cap: 2_900_000 },
     wordOfMouth: { chance: 0.05, minPublic: 62, audience: 9, critics: 5, legs: 0.08 },
     /**
      * Breakouts: luck at release, apart from the film's overall quality.

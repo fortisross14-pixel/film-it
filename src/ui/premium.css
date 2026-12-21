@@ -394,7 +394,7 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .award-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .award-cell { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 .award-cell strong { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
-.award-cell .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.award-cell .small { overflow-wrap: anywhere; }
 .award-cell .chip { align-self: flex-start; }
 .award-cell.passed { opacity: 0.45; }
 .award-cell.nominee { border-color: var(--gold, #c9a227); }
@@ -413,3 +413,10 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .universe-filters { gap: 12px; align-items: center; }
 .universe-filters label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .universe-filters input[type="checkbox"] { width: auto; margin: 0; }
+.feat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.feat-group { display: flex; flex-direction: column; gap: 8px; }
+.feat { display: flex; gap: 8px; align-items: flex-start; opacity: .62; }
+.feat.done { opacity: 1; }
+.feat strong { display: block; font-size: .9rem; }
+.feat .small { display: block; }
+.feat-mark { color: var(--gold, #c9a227); font-size: 1.1rem; line-height: 1.2; }

@@ -12,7 +12,7 @@ import { participants } from './script';
 import { setById } from './data/sets';
 import { RIVAL_DIRECTORS } from './data/rivals';
 import { workingTitle } from './titles';
-import { GENRE_IDS } from './data/genres';
+import { GENRE_IDS, genreName } from './data/genres';
 import { marketingLevel, releasePlan } from './marketing';
 
 export type AwardCategoryId = 'picture' | 'director' | 'lead' | 'supporting' | 'screenplay' | 'cinematography' | 'editing' | 'score' | 'vfx' | 'design';
@@ -42,6 +42,8 @@ export interface AwardEntry {
   odds: AwardOdds;
   nominated: boolean;
   won: boolean;
+  /** Which show: the genre awards (Golden Reels) or the academy (the default). */
+  show?: 'genre' | 'academy';
   /** The five nominees (the film first if nominated) and the winner. */
   nominees: string[];
   winner: string;
@@ -123,6 +125,41 @@ export function awardSeason(rng: Rng, film: Film, ratings: { critics: number; au
       .map((n) => ({ ...n, vote: n.score + (rng.next() * 2 - 1) * A().winNoise }));
     const top = votes.reduce((a, b) => (b.vote > a.vote ? b : a));
     out.push({ id: cat.id, name, person: d.person, driver: Math.round(score), odds, nominated, won: nominated && top.name === film.title, nominees, winner: top.name });
+  }
+  return out;
+}
+
+/**
+ * The Golden Reels: the genre awards. Only films of your genre compete, against a weaker field,
+ * so a good genre film has a real shot long before the academy notices it.
+ */
+export const GENRE_SHOW = 'Golden Reel';
+export function genreAwards(rng: Rng, film: Film, ratings: { critics: number; audience: number }, festivalWin: boolean, level = 1, post?: PostSummary): AwardEntry[] {
+  const drivers = awardDrivers(film, ratings, level, post);
+  const campaign = awardCampaign(film, festivalWin);
+  const g = film.contract.genre;
+  const gn = genreName(g);
+  const cats: { id: AwardCategoryId; name: string }[] = [
+    { id: 'picture', name: `Best ${gn} Film` },
+    { id: 'lead', name: `Best Performance in a ${gn}` },
+    { id: 'screenplay', name: `Best ${gn} Screenplay` },
+  ];
+  const rivals = Array.from({ length: 8 }, () => `${workingTitle(rng, g)} (${rng.pick(RIVAL_DIRECTORS)})`);
+  const mean = A().fieldMean + A().genreShow.fieldShift;
+  const out: AwardEntry[] = [];
+  for (const cat of cats) {
+    const d = drivers[cat.id];
+    const field = rng.shuffle(rivals).slice(0, A().fieldSize).map((name) => ({ name, score: mean + (rng.next() + rng.next() + rng.next() - 1.5) * A().fieldSpread }));
+    if (!d) continue;
+    const name = `${GENRE_SHOW}: ${cat.name}${d.person ? `: ${d.person}` : ''}`;
+    const score = d.v + (A().offset[cat.id] ?? 0) + campaign;
+    const ours = score + (rng.next() * 2 - 1) * A().nominationNoise;
+    const ranked = [...field].sort((a, b) => b.score - a.score);
+    const nominated = ours > (ranked[A().nominees - 1]?.score ?? 0);
+    const pool = nominated ? [{ name: film.title, score: ours }, ...ranked.slice(0, A().nominees - 1)] : ranked.slice(0, A().nominees);
+    const votes = pool.map((n) => ({ ...n, vote: n.score + (rng.next() * 2 - 1) * A().winNoise }));
+    const top = votes.reduce((a, b) => (b.vote > a.vote ? b : a));
+    out.push({ id: cat.id, name, person: d.person, driver: Math.round(score), odds: oddsOf(score - mean), nominated, won: nominated && top.name === film.title, nominees: pool.map((x) => x.name), winner: top.name, show: 'genre' });
   }
   return out;
 }

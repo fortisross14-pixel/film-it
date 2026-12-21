@@ -511,3 +511,9 @@ Full report: `SIM=1 npx vitest run tests/progression.sim.test.ts` (writes sim-pr
 - `src/engine/awards.ts`: ten categories (picture, director, lead, supporting, screenplay, cinematography, editing, score, VFX, design), each judged on its own craft, so a so-so film can get a craft nod. A much-loved film lifts all its categories (the "halo"), so masterpieces can sweep.
 - Three steps with luck in each: the buzz (favourite / contender / long shot), the nominations (beat the 5th of a field of rivals), the ceremony (vote with noise). Tuning in `TUNING.awards`.
 - Masterpiece by awards now needs 3 wins (5 for sequels and classics).
+- Three shows: festivals (small films, critics), the Golden Reels (genre awards: your genre only, a weaker field) and the academy (ten categories). Only academy wins count toward a masterpiece.
+
+## Universe
+- `src/engine/universe.ts`: each universe has a fixed fictional industry (20 films per genre, seeded by the universe's creation time). Your films and directors are ranked against it by box office, awards, critics, audience, films and legacy.
+- Records (all-time #1/top 10, genre #1/top 3/top 10/top 20, awards and ratings records) add legacy points to the director; the first holder of each "ultimate achievement" (FEATS) is kept on the profile (`feats`).
+- Tuned so no first-career film charts; genre top 20 from about the third career, top 3 / #1 much later.

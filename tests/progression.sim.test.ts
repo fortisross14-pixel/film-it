@@ -1,5 +1,6 @@
 // Long-run balance: many careers in a row on one studio (shopping in between), like a real player.
 // Run with  SIM=1 npx vitest run tests/progression.sim.test.ts   (report: SIM_OUT or ./sim-progression.txt)
+import { industryFilms } from '../src/engine/universe';
 import { playStudio, type Bot, type FilmLog } from './sim/bots';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
@@ -68,6 +69,12 @@ sim('progression over many careers', () => {
       for (const [lo, hi] of [[0, 2], [2, 5], [5, CAREERS]]) {
         const L = byK.slice(lo, hi).flat().filter((l) => !l.sequel);
         out.push(`originals careers ${lo + 1}-${hi}: critics p50/p90/p99 ${q(L.map((l) => l.critics), 0.5)}/${q(L.map((l) => l.critics), 0.9)}/${q(L.map((l) => l.critics), 0.99)}  audience ${q(L.map((l) => l.audience), 0.5)}/${q(L.map((l) => l.audience), 0.9)}/${q(L.map((l) => l.audience), 0.99)}  bo ${q(L.map((l) => l.boRatio), 0.5).toFixed(2)}/${q(L.map((l) => l.boRatio), 0.9).toFixed(2)}`);
+      }
+      {
+        const ind = industryFilms({ createdAt: 1 });
+        const rank = (l: { genre: string; boRatio: number; budget: number }) => ind.filter((f) => f.genre === l.genre && f.boxOffice > l.boRatio * l.budget).length + 1;
+        out.push('career-1 charting: ' + byK[0].filter((l) => rank(l) <= 20).map((l) => `${l.genre} ${Math.round(l.boRatio * l.budget / 1000)}M b${Math.round(l.budget / 1000)} #${rank(l)} ${l.sequel ? 'seq' : ''}${l.flagship ? 'flag' : ''}`).join(', '));
+        out.push('genre chart (of 20): career: top20/top10/top3/#1 counts  ' + byK.map((L, k) => `${k + 1}: ${L.filter((l) => rank(l) <= 20).length}/${L.filter((l) => rank(l) <= 10).length}/${L.filter((l) => rank(l) <= 3).length}/${L.filter((l) => rank(l) === 1).length}`).join('  '));
       }
       out.push(`box office / target p10 ${bo[Math.floor(bo.length * 0.1)].toFixed(2)} p50 ${bo[Math.floor(bo.length * 0.5)].toFixed(2)} p90 ${bo[Math.floor(bo.length * 0.9)].toFixed(2)}`);
       for (const [lo, hi] of [[0, 2], [2, 5], [5, CAREERS]]) { const v = byK.slice(lo, hi).flat().map((l) => l.boRatio * l.budget); out.push(`box office $K careers ${lo + 1}-${hi}: p50 ${Math.round(q(v, 0.5))} p90 ${Math.round(q(v, 0.9))} p99 ${Math.round(q(v, 0.99))} max ${Math.round(Math.max(...v))}`); }

@@ -11,14 +11,14 @@ import { chosenTake, weeksUsed } from './shooting';
 import { spent } from './script';
 import { withRng } from './profile';
 import { gradeFilm } from './grade';
-import { recordFilm, type FilmOutcome } from './career';
+import { careerName, recordFilm, type FilmOutcome } from './career';
 import { afterDelivery, franchiseEffect, isMasterpiece } from './franchise';
-import { filmLegacy, milestonesFor } from './universe';
+import { featsEarned, filmLegacy, milestonesFor, recordFeats } from './universe';
 import { marketingLevel, posterEffect, posterScore, releasePlan } from './marketing';
 import { directorById } from './data/directors';
 import { specialtyScale } from './director';
 import { kindById } from './data/kinds';
-import { awardSeason, seasonResults } from './awards';
+import { awardSeason, seasonResults, genreAwards } from './awards';
 
 const P = () => TUNING.premiere;
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
@@ -177,14 +177,16 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
 
   // The awards season: favourites, nominations, winners (awards.ts).
   const season = awardSeason(rng, film, { critics: criticsRating, audience: publicRating }, wins.some((w) => w.startsWith('Festival:')), filmLevel(film), post);
-  const sr = seasonResults(season);
+  // …and the genre awards (rolled after the academy so its results don't shift).
+  const reels = genreAwards(rng, film, { critics: criticsRating, audience: publicRating }, wins.some((w) => w.startsWith('Festival:')), filmLevel(film), post);
+  const sr = seasonResults([...reels, ...season]);
   nominations.push(...sr.nominations);
   wins.push(...sr.wins);
   const { awardDrivers, awardDetails } = sr;
 
   return {
     buzz, publicRating, criticsRating, factors, boredom: Math.round(fillerShare * 100), overproduction: post.overproduction,
-    openingWeekend: Math.round(opening * (raw > 0 ? capped / raw : 1)), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails, awardSeason: season,
+    openingWeekend: Math.round(opening * (raw > 0 ? capped / raw : 1)), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails, awardSeason: [...reels, ...season],
     ...(surprise ? { wordOfMouth: true } : {}),
     ...(breakouts.length ? { breakouts } : {}),
   };
@@ -219,7 +221,9 @@ export function deliverFilm(p: Profile, now = Date.now()): PremiereResult {
   };
   const ms = milestonesFor(base, film, p.career?.id);
   const points = filmLegacy(film, isMasterpiece(film)) + ms.reduce((a, m) => a + m.legacy, 0);
-  const { profile, outcome } = recordFilm(base, film, earned, now, { points, milestones: ms.map((m) => m.text) });
+  const director = p.career ? careerName(p.career) : 'Studio';
+  const featured = recordFeats(base, featsEarned(ms), film.title, director, now);
+  const { profile, outcome } = recordFilm(featured, film, earned, now, { points, milestones: ms.map((m) => m.text) });
   const done = withRng(profile, (rng) => afterDelivery(profile, film, rng));
   return { ok: true, profile: { ...done.value, seed: done.profile.seed }, fired: outcome.fired, outcome };
 }

@@ -490,6 +490,8 @@ export interface FilmResults {
   breakouts?: Breakout[];
 }
 
+export interface Feat { id: string; film: string; director: string; at: number }
+
 export type BreakoutKind = 'standout' | 'critics' | 'phenomenon' | 'buried';
 export interface Breakout { kind: BreakoutKind; text: string }
 
@@ -651,6 +653,8 @@ export interface Profile {
   rev?: number;
   name: string;
   createdAt: number;
+  /** Ultimate achievements in this universe (top 10 in a genre, #1 of all time…), first holder kept. */
+  feats?: Feat[];
   seed: number; // advances as content is generated
   /** Studio money, $K: every career's fees go here; it buys directors, sets, topics and talent packs. */
   money: number;

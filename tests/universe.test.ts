@@ -48,3 +48,16 @@ describe('universe', () => {
     expect(max).toBeLessThan(TUNING.premiere.boxOfficeCap.cap);
   });
 });
+
+describe('ultimate achievements', () => {
+  it('a #1 in a genre also counts as top 3 and top 10; the first holder keeps a feat', async () => {
+    const { featsEarned, recordFeats, FEATS } = await import('../src/engine/universe');
+    expect(featsEarned([{ kind: 'genreRecord', text: '', legacy: 0, feat: 'drama-1' }]).sort()).toEqual(['drama-1', 'drama-10', 'drama-3']);
+    expect(featsEarned([{ kind: 'allTime', text: '', legacy: 0, feat: 'all-1' }]).sort()).toEqual(['all-1', 'all-10']);
+    const p = premiereProfile();
+    const a = recordFeats(p, ['drama-10'], 'A', 'Ana', 1);
+    const b = recordFeats(a, ['drama-10', 'drama-3'], 'B', 'Bo', 2);
+    expect(b.feats).toEqual([{ id: 'drama-10', film: 'A', director: 'Ana', at: 1 }, { id: 'drama-3', film: 'B', director: 'Bo', at: 2 }]);
+    expect(new Set(FEATS.map((f) => f.id)).size).toBe(FEATS.length);
+  });
+});

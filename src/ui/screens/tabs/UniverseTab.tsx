@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useProfile } from '../../store';
-import { sortUniverse, universeDirectors, universeFilms, UNIVERSE_SORT_LABEL, type UniverseSort } from '../../../engine/universe';
+import { FEATS, sortUniverse, universeDirectors, universeFilms, UNIVERSE_SORT_LABEL, type UniverseSort } from '../../../engine/universe';
 import { audienceScore, criticsScore, money } from '../../../engine/format';
 import { GENRE_IDS, genreName } from '../../../engine/data/genres';
 import { Tabs } from '../../components/ui';
@@ -9,7 +9,7 @@ import type { GenreId } from '../../../engine/types';
 /** The whole industry: your directors and films ranked against everyone else's. */
 export function UniverseTab() {
   const p = useProfile();
-  const [view, setView] = useState<'directors' | 'films'>('directors');
+  const [view, setView] = useState<'goals' | 'directors' | 'films'>('goals');
   const [key, setKey] = useState<UniverseSort>('boxOffice');
   const [genre, setGenre] = useState<GenreId | 'all'>('all');
   const [mineOnly, setMineOnly] = useState(false);
@@ -25,9 +25,10 @@ export function UniverseTab() {
   return (
     <div className="stack universe">
       <p className="small muted">Your directors and films (gold) ranked against the rest of the industry. Records here add to a director's legacy.</p>
-      <Tabs tabs={[{ id: 'directors', label: 'Directors' }, { id: 'films', label: 'Films' }]} value={view} onChange={setView} />
-      <Tabs tabs={keys.map((k) => ({ id: k, label: UNIVERSE_SORT_LABEL[k] }))} value={sortKey} onChange={setKey} label="Sort by" />
-      <div className="row wrap universe-filters">
+      <Tabs tabs={[{ id: 'goals', label: 'Goals', badge: p.feats?.length || undefined }, { id: 'directors', label: 'Directors' }, { id: 'films', label: 'Films' }]} value={view} onChange={setView} />
+      {view === 'goals' && <Goals />}
+      {view !== 'goals' && <Tabs tabs={keys.map((k) => ({ id: k, label: UNIVERSE_SORT_LABEL[k] }))} value={sortKey} onChange={setKey} label="Sort by" />}
+      {view !== 'goals' && <div className="row wrap universe-filters">
         {view === 'films' && (
           <select value={genre} onChange={(e) => setGenre(e.target.value as GenreId | 'all')} aria-label="Genre">
             <option value="all">All genres</option>
@@ -35,7 +36,7 @@ export function UniverseTab() {
           </select>
         )}
         <label className="small"><input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> Only mine</label>
-      </div>
+      </div>}
       <div className="list leaderboard">
         {view === 'directors' && dRows.map(({ d, rank }) => (
           <div key={d.name + (d.careerId ?? '')} className={`list-row static lb-row ${d.ours ? 'ours' : ''}`}>
@@ -55,6 +56,37 @@ export function UniverseTab() {
               <span className="small muted">{genreName(f.genre)} · {f.director}{f.grade ? ` · grade ${f.grade}` : ''}</span>
             </span>
             <span className="lb-value">{value({ ...f, films: 1 })}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The ultimate achievements of this universe: who got there first. */
+function Goals() {
+  const p = useProfile();
+  const got = new Map((p.feats ?? []).map((f) => [f.id, f]));
+  const groups = [...new Set(FEATS.map((f) => f.group))];
+  return (
+    <div className="stack">
+      <p className="small muted">The ultimate achievements of this universe. Each one is held forever by the first director to reach it. {got.size} of {FEATS.length} done.</p>
+      <div className="feat-grid">
+        {groups.map((g) => (
+          <div key={g} className="card feat-group">
+            <span className="kicker">{g}</span>
+            {FEATS.filter((f) => f.group === g).map((f) => {
+              const h = got.get(f.id);
+              return (
+                <div key={f.id} className={`feat ${h ? 'done' : ''}`}>
+                  <span className="feat-mark">{h ? '★' : '☆'}</span>
+                  <span>
+                    <strong>{f.name}</strong>
+                    <span className="small muted">{h ? `${h.film} · ${h.director}` : 'Not yet'}</span>
+                  </span>
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>
