@@ -9,6 +9,8 @@ export interface Classic {
   name: string;
   /** The studio's pitch for the first film. */
   pitch: string;
+  /** Waiting for its painting: not offered until the art is in. */
+  pending?: boolean;
 }
 
 export const CLASSICS: Classic[] = [
@@ -44,7 +46,42 @@ export const CLASSICS: Classic[] = [
   { id: 'barryPlotter', genre: 'fantasy', name: 'Barry Plotter', pitch: 'A boy wizard, a castle school, and a scar with a story.' },
   { id: 'barnia', genre: 'fantasy', name: 'The Chronicles of Barnia', pitch: 'A wardrobe, a lamppost in the snow, and a lion waiting for spring.' },
   { id: 'dragonheartburn', genre: 'fantasy', name: 'Dragonheartburn', pitch: 'The last dragon, the last knight, and a very old grudge.' },
+  // Second batch (posters on the way: one 8×4 grid, a genre per column, in this order per genre).
+  ...([
+    ['germinator', 'action', 'The Germinator', 'A gardening robot from the future. It will be back. With seeds.'],
+    ['jonLick', 'action', 'Jon Lick', 'A retired hitman, a stolen puppy, and every assassin in the city.'],
+    ['topBun', 'action', 'Top Bun', 'The best pilots in the navy, a volleyball match, and the need for speed.'],
+    ['grillBill', 'action', 'Grill Bill', 'A bride in yellow, a katana, and a list of names to cross off.'],
+    ['citizenCane', 'drama', 'Citizen Cane', 'A newspaper king dies alone, and one last word nobody understands.'],
+    ['rockyRoad', 'drama', 'Rocky Road', 'A nobody boxer, a shot at the champion, and a lot of stairs.'],
+    ['cuckooClock', 'drama', 'One Flew Over the Cuckoo Clock', 'A rebel in an asylum takes on the coldest nurse alive.'],
+    ['thereWillBeMud', 'drama', 'There Will Be Mud', 'An oilman, a preacher, and a fortune pulled out of the ground.'],
+    ['casablanket', 'romance', 'Casablanket', 'Of all the bars in all the world, she walks into his.'],
+    ['prettyWombat', 'romance', 'Pretty Wombat', 'A rich man, a woman of the street, and a shopping trip that changes everything.'],
+    ['nothingHill', 'romance', 'Nothing Hill', 'The most famous actress in the world walks into a tiny bookshop.'],
+    ['dirtyPrancing', 'romance', 'Dirty Prancing', 'A summer resort, a dance instructor, and nobody puts her in a corner.'],
+    ['toastbusters', 'comedy', 'Toastbusters', 'Three scientists, one fire station, and a city full of ghosts.'],
+    ['groundhogDelay', 'comedy', 'Groundhog Delay', 'A grumpy weatherman lives the same day. Again. And again.'],
+    ['someLikeItCold', 'comedy', 'Some Like It Cold', 'Two musicians on the run hide in an all-girl band.'],
+    ['bigLebowlski', 'comedy', 'The Big Lebowlski', 'A man in a bathrobe, a ruined rug, and the bowling league final.'],
+    ['vertigoat', 'thriller', 'Vertigoat', 'A detective afraid of heights, a woman who falls, and a spiral of lies.'],
+    ['rearWidow', 'thriller', 'Rear Widow', 'A man with a broken leg, a camera, and a neighbour with a secret.'],
+    ['usualSuspenders', 'thriller', 'The Usual Suspenders', 'Five crooks in a line-up, and a legend nobody has seen.'],
+    ['goneGull', 'thriller', 'Gone Gull', 'A perfect wife vanishes on their anniversary. The husband smiles too much.'],
+    ['hollowween', 'horror', 'Hollowween', 'A quiet town, a pale mask, and the night he came home.'],
+    ['nosferatoo', 'horror', 'Nosferatoo', 'A shadow with long fingers climbs the stairs of an old house.'],
+    ['elmSheet', 'horror', 'A Nightmare on Elm Sheet', "Don't fall asleep. Whatever you do, don't fall asleep."],
+    ['curry', 'horror', 'Curry', 'A shy girl, a prom night prank, and a gym full of fire.'],
+    ['eTea', 'scifi', 'E.Tea', 'A lost alien, a boy on a bike, and a long-distance phone call home.'],
+    ['backToFurniture', 'scifi', 'Back to the Furniture', 'A teenager, a time-travelling car, and 88 miles per hour.'],
+    ['theMattress', 'scifi', 'The Mattress', 'A hacker takes the red pill and the world turns out to be code.'],
+    ['jurassicParking', 'scifi', 'Jurassic Parking', 'An island theme park, cloned dinosaurs, and life finding a way.'],
+    ['wizardOunce', 'fantasy', 'The Wizard of Ounce', 'A girl, a dog, a yellow brick road and three friends who need something.'],
+    ['carryOnPirates', 'fantasy', 'Pirates of the Carry-On', 'A drunken captain, a cursed crew, and a ship with black sails.'],
+    ['princessBribe', 'fantasy', 'The Princess Bribe', 'A farm boy, a kidnapped princess, and true love. As you wish.'],
+    ['neverendingSnorey', 'fantasy', 'The Neverending Snorey', 'A boy reads a book in an attic, and the book reads him back.'],
+  ] as const).map(([id, genre, name, pitch]): Classic => ({ id, genre, name, pitch, pending: true })),
 ];
 
 export const classicById = (id?: string) => CLASSICS.find((c) => c.id === id);
-export const classicsFor = (genre: GenreId) => CLASSICS.filter((c) => c.genre === genre);
+export const classicsFor = (genre: GenreId) => CLASSICS.filter((c) => c.genre === genre && !c.pending);

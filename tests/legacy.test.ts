@@ -140,3 +140,15 @@ describe('poster art by production size', () => {
     expect(posterScale(60_000)).toBe('high');
   });
 });
+
+import { existsSync } from 'node:fs';
+import { CLASSICS, classicsFor } from '../src/engine/data/classics';
+describe('classic posters', () => {
+  it('every classic offered has its painting; ones waiting for art are not offered', () => {
+    for (const k of CLASSICS) {
+      const art = existsSync(`src/assets/posters/${k.genre}/masterpiece/${k.id}.webp`);
+      expect(art, k.id).toBe(!k.pending);
+      expect(classicsFor(k.genre).includes(k)).toBe(!k.pending);
+    }
+  });
+});

@@ -13,6 +13,19 @@ from PIL import Image
 
 ORDER = ['action', 'drama', 'romance', 'comedy', 'thriller', 'horror', 'scifi', 'fantasy']
 GENRES = set(ORDER)
+# Masterpiece grids, one genre per column: the classic ids row by row (same order as classics.ts).
+CLASSIC_BATCHES = {
+    '2': {
+        'action': ['germinator', 'jonLick', 'topBun', 'grillBill'],
+        'drama': ['citizenCane', 'rockyRoad', 'cuckooClock', 'thereWillBeMud'],
+        'romance': ['casablanket', 'prettyWombat', 'nothingHill', 'dirtyPrancing'],
+        'comedy': ['toastbusters', 'groundhogDelay', 'someLikeItCold', 'bigLebowlski'],
+        'thriller': ['vertigoat', 'rearWidow', 'usualSuspenders', 'goneGull'],
+        'horror': ['hollowween', 'nosferatoo', 'elmSheet', 'curry'],
+        'scifi': ['eTea', 'backToFurniture', 'theMattress', 'jurassicParking'],
+        'fantasy': ['wizardOunce', 'carryOnPirates', 'princessBribe', 'neverendingSnorey'],
+    },
+}
 
 def runs(img, axis, count):
     """Find the panels between white gutters: runs of non-white columns (or rows)."""
@@ -40,6 +53,7 @@ def main():
     ap.add_argument('--cols', type=int, default=3); ap.add_argument('--rows', type=int, default=3)
     ap.add_argument('--name', default=None, help='file prefix (default: the grid file name)')
     ap.add_argument('--masterpiece', action='store_true', help='write into GENRE/masterpiece/')
+    ap.add_argument('--batch', help='masterpiece column grid: name files by this classics batch (e.g. 2)')
     ap.add_argument('--tier', choices=['low', 'mid'], help='write into GENRE/<tier>/ (budget tier art)')
     ap.add_argument('--trim', type=float, default=0.025, help='share of each cell cut off every side')
     a = ap.parse_args()
@@ -68,7 +82,8 @@ def main():
             n += 1
             genre = ORDER[c] if by_col else a.genre
             counts[genre] = counts.get(genre, 0) + 1
-            cell.resize((400, 600), Image.LANCZOS).save(os.path.join(out_dir(genre), f'{name}-{counts[genre]:02d}.webp'), quality=82)
+            fname = CLASSIC_BATCHES[a.batch][genre][counts[genre] - 1] if a.batch else f'{name}-{counts[genre]:02d}'
+            cell.resize((400, 600), Image.LANCZOS).save(os.path.join(out_dir(genre), f'{fname}.webp'), quality=82)
     print(f'{n} posters -> {counts}')
 
 if __name__ == '__main__':
