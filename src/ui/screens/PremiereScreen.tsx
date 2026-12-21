@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useGame, useProfile } from '../store';
 import { Face } from '../components/Face';
 import { FilmPoster } from '../components/Poster';
@@ -12,6 +12,7 @@ import { TUNING } from '../../engine/tuning';
 import type { Film, Grade, GradeComponent } from '../../engine/types';
 import { masteryTier, titleById } from '../../engine/reputation';
 import { showRetroNext } from '../retro';
+import { ambience, play } from '../audio';
 import { careerName, confidenceBand, confidenceChange, confidenceOf, levelAfter } from '../../engine/career';
 import { SeverityChip } from '../components/ui';
 import { RECORD_LABEL, newRecords } from '../../engine/records';
@@ -63,6 +64,16 @@ export function PremiereScreen() {
   const r = film.results;
   const rep = film.report;
   const shown = (i: number) => stage >= i;
+  // Sound: the crowd murmurs on the carpet; reveals click like press cameras; the verdict lands.
+  useEffect(() => { ambience(true); return () => ambience(false); }, []);
+  useEffect(() => {
+    if (!r || stage === 0) return;
+    if (stage < STAGES.length - 1) return play('shutter');
+    const g = film.grade;
+    if (g === 'A' || g === 'B') { play('fanfare'); play('applause'); }
+    else if (g === 'C') play('applause');
+    else play('sad');
+  }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="premiere-layout">

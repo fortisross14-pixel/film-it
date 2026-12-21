@@ -1,3 +1,4 @@
+import { music } from '../audio';
 // Title screen: one permanent studio. Continue it, or found it the first time.
 // The save is read from IndexedDB (or the localStorage copy) without ever crashing: a damaged
 // save offers Import or Start over, never a silent wipe.
@@ -14,6 +15,7 @@ import { art } from '../art';
 import { downloadSave, pickSaveFile, saves } from '../persist';
 
 export function TitleScreen() {
+  useEffect(() => { music(true); return () => music(false); }, []);
   const { open } = useGame();
   const [save, setSave] = useState<LoadResult | null>(null);
   const [note, setNote] = useState<string | null>(null);

@@ -13,6 +13,7 @@ scripts or install steps.
 | `card-game` | `skills/genres/card-game` | Casting is a card-draw system (zones, seeded draws, odds) |
 | `save-systems` | `skills/disciplines/save-systems` | 3 localStorage slots, versioning, migration, corruption |
 | `procedural-gen` | `skills/disciplines/procedural-gen` | Seeded generation of contracts, actors, dioramas |
+| `audio-design` | `skills/disciplines/audio-design` | Buses, volume sliders, SFX variation for the Web Audio sounds (added from commit `2edd54a`, 2026-12-21) |
 
 The examples are written for engines (Godot, Unity, Phaser). This game is React + TypeScript in
 the DOM: apply the rules, translate the code (e.g. hit-stop/time scale does not apply; screen shake

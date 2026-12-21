@@ -7,14 +7,19 @@ import { Sheet } from './components/ui';
 import { InstallButton } from './pwa';
 import { GameCtx } from './store';
 import { downloadSave } from './persist';
+import { setVolumes } from './audio';
 
 export interface Prefs {
   textScale: number; // 1, 1.25, 1.5, 2
   motion: 'system' | 'full' | 'reduce';
+  /** Volumes 0–1 (squared before use). */
+  music: number;
+  sfx: number;
+  ambience: number;
 }
 
 const KEY = 'directors-cut:prefs';
-const DEFAULTS: Prefs = { textScale: 1, motion: 'system' };
+const DEFAULTS: Prefs = { textScale: 1, motion: 'system', music: 0.5, sfx: 0.7, ambience: 0.5 };
 
 function read(): Prefs {
   try {
@@ -29,6 +34,7 @@ export function applyPrefs(p: Prefs) {
   root.style.fontSize = `${p.textScale * 100}%`;
   const systemReduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   root.dataset.motion = p.motion === 'reduce' || (p.motion === 'system' && systemReduce) ? 'reduce' : 'full';
+  setVolumes({ music: p.music, sfx: p.sfx, ambience: p.ambience });
 }
 
 /** True when animations should be cut (setting or OS preference). */
@@ -85,6 +91,15 @@ export function SettingsButton() {
                 </button>
               ))}
             </div>
+            <div className="section-label">Sound</div>
+            {(['music', 'sfx', 'ambience'] as const).map((k) => (
+              <label key={k} className="volume-row">
+                <span>{k === 'music' ? 'Music' : k === 'sfx' ? 'Effects' : 'Ambience'}</span>
+                <input type="range" min={0} max={1} step={0.05} value={prefs[k]} aria-label={`${k} volume`}
+                  onChange={(e) => setPrefs({ ...prefs, [k]: Number(e.target.value) })} />
+                <span className="small muted">{prefs[k] ? `${Math.round(prefs[k] * 100)}%` : 'Off'}</span>
+              </label>
+            ))}
             <p className="small muted">Your game saves automatically after every action. Export a save file now and then to keep a copy of your studio.</p>
           </div>
         </Sheet>

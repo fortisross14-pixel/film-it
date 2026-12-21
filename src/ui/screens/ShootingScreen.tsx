@@ -20,6 +20,7 @@ import { describeBeat, money } from '../../engine/format';
 import { layout, participants } from '../../engine/script';
 import { postSummary } from '../../engine/post';
 import { describeFx, eventById, eventFx } from '../../engine/events';
+import { play } from '../audio';
 import {
   METERS, chooseVersion, chosenTake, crewWeekCost, doWeek, predictMeters, setFit, shootWeekCost, shootingBlockers, takeScore,
   resolveEvent, tryAgain, weeksLeft, weeksUsed, wrapShooting, budgetLeftShooting, type ShootResult,
@@ -221,7 +222,7 @@ export function ShootingScreen() {
       )}
       {st.pending && (
         <Sheet wide title={`Scene ${film.scenes.findIndex((s) => s.id === st.pending!.sceneId) + 1}`} kicker="On set">
-          <ShootStage key={st.pending.versions[0].id} p={p} pending={st.pending} onPick={(id) => apply(chooseVersion(p, id))} onRetry={() => { const sid = st.pending!.sceneId; if (apply(tryAgain(p))) setFlow({ kind: 'shoot', sceneId: sid }); }} />
+          <ShootStage key={st.pending.versions[0].id} p={p} pending={st.pending} onPick={(id) => { if (apply(chooseVersion(p, id))) play('keep'); }} onRetry={() => { const sid = st.pending!.sceneId; if (apply(tryAgain(p))) setFlow({ kind: 'shoot', sceneId: sid }); }} />
         </Sheet>
       )}
       {st.event && !st.pending && !result && !review.readOnly && <EventSheet film={film} onChoose={(c) => apply(resolveEvent(p, c))} />}
@@ -245,6 +246,7 @@ export function ShootingScreen() {
 /** A production event: two choices with their effects; leaving it applies the second. */
 function EventSheet({ film, onChoose }: { film: Film; onChoose: (c: 0 | 1) => void }) {
   const ev = eventById(film.shooting!.event!.id);
+  useEffect(() => { play('event'); }, [ev?.id]);
   if (!ev) return null;
   const crew = crewWeekCost(film);
   return (
@@ -418,7 +420,7 @@ function ShootFlow({ initialScene, onApply, onClose }: { initialScene?: string; 
         <button onClick={initialScene ? onClose : () => setSceneId(undefined)}>Back</button>
         <button title={`Rehearse this scene · 1 week · ${week}`} onClick={() => onApply(doWeek(p, { kind: 'practice', sceneId: scene.id })) && onClose()}>Rehearse</button>
         <button title={`Rest the cast · 1 week · ${week}`} onClick={() => onApply(doWeek(p, { kind: 'relax' })) && onClose()}>Day off</button>
-        <button className="record grow" onClick={() => onApply(doWeek(p, { kind: 'shoot', sceneId: scene.id, setId: set.id, focus })) && onClose()}>
+        <button className="record grow" onClick={() => { play('clap'); if (onApply(doWeek(p, { kind: 'shoot', sceneId: scene.id, setId: set.id, focus }))) onClose(); }}>
           <span className="rec-dot" /> Record · {money(shootWeekCost(film, scene, set))} · ≈{expected}
         </button>
       </>}

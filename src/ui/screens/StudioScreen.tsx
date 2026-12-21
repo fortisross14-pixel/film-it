@@ -1,9 +1,10 @@
+import { music } from '../audio';
 // The studio: your permanent progress. Up to 3 careers run side by side; each makes up to
 // 10 films and climbs from level 1 to 10 (a run of flops ends it). Everything careers earn stays here:
 // money for the shop (talent packs, directors, sets, topics), the actor roster, and genres
 // that open as careers climb.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useGame, useProfile } from '../store';
 import { Shell, type NavItem } from '../components/Shell';
 import { Box, Clapper, Coins, Home, People, Popcorn, Ticket, Tomato, Trophy } from '../components/Icons';
@@ -47,6 +48,7 @@ export const MoneyPill = ({ p }: { p: Profile }) => (
 );
 
 export function StudioScreen() {
+  useEffect(() => { music(true); return () => music(false); }, []);
   const p = useProfile();
   const [area, setArea] = useState<Area>('careers');
   const [retro, setRetro] = useState<Career | undefined>(() => {
