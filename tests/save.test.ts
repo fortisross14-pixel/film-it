@@ -100,7 +100,8 @@ describe('compaction', () => {
     const f = p.filmography[0].film as Film;
     const c = compactFilm(f);
     expect(c.scenes.every((s) => s.takes.length <= 1 && (!s.chosenTakeId || s.takes[0].id === s.chosenTakeId))).toBe(true);
-    expect(c.results).toEqual(f.results);
+    expect({ ...c.results, awardSeason: undefined }).toEqual({ ...f.results, awardSeason: undefined });
+    expect(c.results!.awardSeason!.map((e) => e.nominees.length)).not.toContain(5);
     expect(c.roles).toEqual(f.roles);
     expect(c.ledger.reduce((a, e) => a + e.amount, 0)).toBe(f.ledger.reduce((a, e) => a + e.amount, 0));
     expect(c.shooting).toBeUndefined();

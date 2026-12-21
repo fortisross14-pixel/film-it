@@ -81,7 +81,7 @@ export function isMasterpiece(film: Pick<Film, 'grade' | 'results' | 'contract' 
   const series = !!film.franchise && ((film.franchise.number ?? 1) > 1 || !!film.franchise.classicId);
   const bar = series ? M.seriesExtra : 0;
   return (r.criticsRating >= M.criticsAt + bar && r.publicRating >= M.audienceAt + bar)
-    || r.wins.length >= M.winsAt
+    || r.wins.length >= M.winsAt + (series ? M.seriesWins : 0)
     || (!series && r.boxOffice >= effectiveBoxOfficeTarget(film as Film) * M.boxOfficeRatio && r.criticsRating >= M.cultCritics);
 }
 

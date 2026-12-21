@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { isMasterpiece } from '../../engine/franchise';
 import { useGame, useProfile } from '../store';
 import { Face } from '../components/Face';
+import { AwardsNight } from '../components/AwardsNight';
 import { FilmPoster } from '../components/Poster';
 import { art } from '../art';
-import { Laurels, Popcorn, Tomato, Ticket, Trophy, Star, Clapper } from '../components/Icons';
+import { Popcorn, Tomato, Ticket, Clapper } from '../components/Icons';
 import { directorById } from '../../engine/data/directors';
 import { audienceScore, criticsScore, money } from '../../engine/format';
 import { deliverFilm, runPremiere } from '../../engine/premiere';
@@ -157,34 +158,7 @@ export function PremiereScreen() {
               </div>
             </div>
 
-            <div className="card awards-row">
-              <span className="awards-label"><Laurels size={70}><span className="kicker">Awards</span></Laurels></span>
-              {!shown(4) ? (
-                <span className="muted">Nominations are announced after the run…</span>
-              ) : r.nominations.length === 0 ? (
-                <span className="muted">No nominations this year.</span>
-              ) : (
-                r.nominations.map((n) => (
-                  <span key={n} className="award reveal">
-                    <img src={art('trophy')} alt="" className="trophy-img" />
-                    <span>
-                      <strong>{n.replace('Festival: ', '')}</strong>
-                      <span className={`chip ${r.wins.includes(n) ? 'win' : ''}`}>{r.wins.includes(n) ? <><Trophy size={14} /> Winner</> : <><Star size={14} /> Nominated</>}</span>
-                      {(() => {
-                        const d = r.awardDetails?.find((x) => x.category === n);
-                        if (!d) return null;
-                        const rivals = d.nominees.slice(1);
-                        return (
-                          <span className="small muted rivals" title={rivals.join(' · ')}>
-                            {d.winner === film.title ? `beat ${rivals.length} rivals` : `won by ${d.winner}`}
-                          </span>
-                        );
-                      })()}
-                    </span>
-                  </span>
-                ))
-              )}
-            </div>
+            <AwardsNight film={film} r={r} active={shown(4)} all={shown(5)} />
 
             <div className="card chart-card">
               <div className="row between">

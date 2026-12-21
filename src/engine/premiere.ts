@@ -6,20 +6,18 @@ import type { Rng } from './rng';
 import { TUNING } from './tuning';
 import { actionById } from './data/actions';
 import { topicById } from './data/topics';
-import { postSummary, isEmotional, sceneScores } from './post';
+import { postSummary, sceneScores } from './post';
 import { chosenTake, weeksUsed } from './shooting';
-import { participants, spent } from './script';
+import { spent } from './script';
 import { withRng } from './profile';
 import { gradeFilm } from './grade';
 import { recordFilm, type FilmOutcome } from './career';
 import { afterDelivery, franchiseEffect, isMasterpiece } from './franchise';
-import { RIVAL_DIRECTORS } from './data/rivals';
-import { workingTitle } from './titles';
-import { GENRE_IDS } from './data/genres';
 import { marketingLevel, posterEffect, posterScore, releasePlan } from './marketing';
 import { directorById } from './data/directors';
 import { specialtyScale } from './director';
 import { kindById } from './data/kinds';
+import { awardSeason, seasonResults } from './awards';
 
 const P = () => TUNING.premiere;
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
@@ -75,7 +73,6 @@ function rate(factors: Record<string, number>, weights: Record<string, number>):
 
 export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = []): FilmResults {
   const T = P();
-  const cut = finalCut(film);
   const post = postSummary(film, filmLevel(film));
   const factors = ratingFactors(film, history);
   const fx = franchiseEffect(film);
@@ -139,30 +136,6 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   // ---- Awards ----
   const nominations: string[] = [];
   const wins: string[] = [];
-  const awardDrivers: Record<string, number> = {};
-  // The year's rival films (named, by rival directors) compete in every category.
-  const season = Array.from({ length: 8 }, () => {
-    const g = rng.pick(GENRE_IDS);
-    return { title: workingTitle(rng, g), director: rng.pick(RIVAL_DIRECTORS) };
-  });
-  const awardDetails: NonNullable<FilmResults['awardDetails']> = [];
-  const label = (r: { title: string; director: string }) => `${r.title} (${r.director})`;
-  const contest = (name: string, driver: number, threshold: number) => {
-
-    awardDrivers[name] = Math.round(driver);
-    if (driver < threshold) return;
-    const prestige = T.awardPrestige[Math.max(1, Math.min(10, c.level ?? 10)) - 1];
-    const p = clamp(T.nominationBase + TUNING.marketing.nominationBonus[level] + rel.awards + (driver - threshold) * T.nominationPerPoint, 0.1, 0.95) * prestige;
-    if (!rng.chance(p)) return;
-    nominations.push(name);
-    const rivals = rng.shuffle(season).slice(0, TUNING.rivals.nomineesPerCategory - 1).map((r) => ({ ...r, score: rng.int(T.rivalRange[0], T.rivalRange[1]) }));
-    const best = rivals.reduce((a, b) => (b.score > a.score ? b : a));
-    const ours = driver + (rng.next() * 2 - 1) * T.winNoise;
-    const won = ours > best.score;
-    if (won) wins.push(name);
-    awardDetails.push({ category: name, nominees: [film.title, ...rivals.map(label)], winner: won ? film.title : label(best) });
-  };
-
   // Festivals: reachable early for small films with strong critics.
   if (c.budget <= T.festivalBudgetMax ? criticsRating >= T.festivalNomCritics - festivalCut && rng.chance(Math.min(0.9, T.festivalNomChance * festivalOdds)) : criticsRating >= T.bigFilmFestivalCritics - festivalCut && rng.chance(Math.min(0.9, T.bigFilmFestivalChance * festivalOdds))) {
     const name = `Festival: ${rng.pick(FESTIVALS)}`;
@@ -170,30 +143,16 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
     if (criticsRating >= T.festivalWinCritics - festivalCut && rng.chance(0.5 + (criticsRating - T.festivalWinCritics) / 40)) wins.push(name);
   }
 
-  contest('Best Picture', criticsRating * 0.6 + post.cutQuality * 0.4, T.pictureAwardThreshold);
-  contest('Best Director', post.cutQuality * T.directorCutWeight + (film.scriptQuality ?? 0) * (1 - T.directorCutWeight), T.directorAwardThreshold);
-  const perf = film.roles.filter((r) => r.actor).map((r) => {
-    const mine = cut.scenes.filter((s) => participants(s).includes(r.id)).map((s) => chosenTake(s)?.score ?? 0);
-    return { r, v: avg(mine) * 0.6 + r.actor!.acting * 0.4 };
-  });
-  const lead = perf.find((x) => x.r.type === 'main');
-  if (lead) contest(`Best Lead Performance: ${lead.r.actor!.name}`, lead.v, T.leadAwardThreshold);
-  const support = perf.filter((x) => x.r.type !== 'main').sort((a, b) => b.v - a.v)[0];
-  if (support) contest(`Best Supporting Performance: ${support.r.actor!.name}`, support.v, T.supportAwardThreshold);
-  contest('Best Original Script', (film.scriptQuality ?? 0) * 0.6 + criticsRating * 0.4, T.scriptAwardThreshold);
-  if (film.music === 'star') {
-    const emo = sceneScores(film, filmLevel(film)).filter((s) => isEmotional(cut.scenes.find((x) => x.id === s.sceneId)!));
-    contest('Best Score', avg(emo.map((s) => s.total)), T.scoreAwardThreshold);
-  }
-  const live = sceneScores(film, filmLevel(film));
-  // Craft awards: the craft itself, but voters also need to rate the film.
-  const craft = (points: number) => clamp(points) * (1 - T.craftCriticsWeight) + criticsRating * T.craftCriticsWeight;
-  if (TUNING.post.vfxWeight[c.genre] >= 0.5) contest('Best Visual Effects', craft(live.reduce((a, s) => a + s.vfx, 0) * T.fxAwardPerPoint), T.fxAwardThreshold);
-  contest('Best Sound', craft(live.reduce((a, s) => a + s.sfx, 0) * T.soundAwardPerPoint), T.soundAwardThreshold);
+  // The awards season: favourites, nominations, winners (awards.ts).
+  const season = awardSeason(rng, film, { critics: criticsRating, audience: publicRating }, wins.some((w) => w.startsWith('Festival:')), filmLevel(film), post);
+  const sr = seasonResults(season);
+  nominations.push(...sr.nominations);
+  wins.push(...sr.wins);
+  const { awardDrivers, awardDetails } = sr;
 
   return {
     buzz, publicRating, criticsRating, factors, boredom: Math.round(fillerShare * 100), overproduction: post.overproduction,
-    openingWeekend: Math.round(opening), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails,
+    openingWeekend: Math.round(opening), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails, awardSeason: season,
     ...(surprise ? { wordOfMouth: true } : {}),
   };
 }

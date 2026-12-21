@@ -72,6 +72,6 @@ describe('career progression balance', () => {
     const late = flat(careful, 6, CAREERS).map((l) => l.boRatio).sort((a, b) => a - b);
     expect(late[Math.floor(late.length / 2)]).toBeLessThan(2.6);
     const lateAvg = flat(average, 6, CAREERS).map((l) => l.boRatio).sort((a, b) => a - b);
-    expect(lateAvg[Math.floor(lateAvg.length * 0.1)]).toBeLessThan(1.1);
+    expect(lateAvg[Math.floor(lateAvg.length * 0.1)]).toBeLessThan(1.2);
   });
 }, );

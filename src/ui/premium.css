@@ -388,3 +388,22 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .writer-q.small-q { min-width: 34px; height: 34px; font-size: .9rem; }
 .kw-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .kw { padding: 4px 8px; border-radius: 8px; border-left: 4px solid; background: rgba(255,255,255,.06); font-size: .82rem; }
+
+/* Awards season: buzz → nominations → envelopes */
+.awards-night { display: flex; flex-direction: column; gap: 10px; }
+.award-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.award-cell { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.award-cell strong { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.award-cell .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.award-cell .chip { align-self: flex-start; }
+.award-cell.passed { opacity: 0.45; }
+.award-cell.nominee { border-color: var(--gold, #c9a227); }
+.award-cell.winner { background: rgba(201, 162, 39, 0.16); border-color: var(--gold, #c9a227); box-shadow: 0 0 0 1px var(--gold, #c9a227) inset; }
+.award-cell.lost { opacity: 0.7; }
+.trophy-mini { width: 14px; height: auto; vertical-align: -2px; }
+.awards-night .chip { color: #1a1411; border: none; font-weight: 600; }
+.awards-night .chip.odds-fav { background: #7fd49a; }
+.awards-night .chip.odds-con { background: #f0dfb0; }
+.awards-night .chip.odds-long { background: #c9c2b6; }
+.awards-night .chip.odds-out { background: transparent; color: #a89f92; padding-left: 0; }
+.awards-night .chip.win { background: var(--gold, #c9a227); color: #1a1411; }

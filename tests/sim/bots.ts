@@ -228,7 +228,7 @@ export interface FilmLog {
   bot: Bot; genre: string; archetype: string; budget: number; grade: string; score: number; satisfaction: number;
   audience: number; critics: number; boRatio: number; spentRatio: number; weeksLate: number; noms: number; wins: number;
   script: number; casting: number; cut: number; poster: number; money: number; pay: { fee: number; boxOffice: number; rating: number; awards: number }; level: number; sequel: boolean;
-  components: Record<string, number>; masterpiece: boolean; surprise: boolean; flagship: boolean; classic: boolean; missed: number; factors: Record<string, number>; missedList: string[]; awards: string[]; winList: string[]; film: number; costs?: Record<string, number>;
+  components: Record<string, number>; masterpiece: boolean; surprise: boolean; drivers: Record<string, number>; flagship: boolean; classic: boolean; missed: number; factors: Record<string, number>; missedList: string[]; awards: string[]; winList: string[]; film: number; costs?: Record<string, number>;
 }
 
 /** Play one film from the current board; returns the new profile and a log line. */
@@ -252,7 +252,8 @@ export function playFilm(p: Profile, bot: Bot): { profile: Profile; log: FilmLog
     noms: f.results!.nominations.length, wins: f.results!.wins.length, script: f.scriptQuality ?? 0, casting: f.castingScore ?? 0,
     cut: postSummary(f).cutQuality, poster: f.results!.posterScore ?? 0, money: rep.rewards.total, pay: { fee: rep.rewards.fee, boxOffice: rep.rewards.boxOfficeBonus, rating: rep.rewards.ratingBonus, awards: rep.rewards.awardBonus },
     level: f.contract.level, sequel: !!f.franchise, components: rep.components,
-    masterpiece: isMasterpiece(f), surprise: !!f.results!.wordOfMouth, flagship: f.contract.tag === 'flagship', classic: !!f.franchise?.classicId, missed: rep.missedReqs.length,
+    masterpiece: isMasterpiece(f), surprise: !!f.results!.wordOfMouth,
+    drivers: Object.fromEntries((f.results!.awardSeason ?? []).map((e) => [e.id, e.driver])), flagship: f.contract.tag === 'flagship', classic: !!f.franchise?.classicId, missed: rep.missedReqs.length,
     factors: f.results!.factors, missedList: rep.missedReqs, awards: f.results!.nominations, winList: f.results!.wins, film: (p.career?.films ?? 0) + 1,
     costs: f.ledger.reduce<Record<string, number>>((m, e) => {
       const k = e.label.replace(/^Week \d+: /, '').replace(/:.*$/, '').replace(/ —.*$/, '');

@@ -244,6 +244,30 @@ export const TUNING = {
   },
   /** Poster art tier from the premiere: a masterpiece gets its own painting, a flop the plain drawn poster. */
   /** plainBelow: a flop's rating. Budgets ($K) below lowBelow get the small-production poster art, below midBelow the mid-size art. */
+  /**
+   * The awards season (awards.ts). Each category's driver (0–100) + the film's campaign is set
+   * against a field of rival films (bell curve around fieldMean): the top `nominees` are
+   * nominated, then a vote with winNoise picks the winner. Odds before the votes come from the
+   * margin over fieldMean. Craft categories mix in a little of the critics' rating.
+   */
+  awards: {
+    fieldSize: 8, nominees: 5, fieldMean: 68, fieldSpread: 10,
+    nominationNoise: 9, winNoise: 7,
+    favouriteAt: 8, contenderAt: 0, longshotAt: -10,
+    criticsShare: 0.2, fxPerPoint: 3,
+    /** Per-category shift, so every category is equally hard to reach (raw drivers run on different scales). */
+    offset: { picture: -14, director: -10, lead: 6, supporting: 6, screenplay: -21, cinematography: 1, editing: -3, score: -6, vfx: -13, design: 4 } as Record<string, number>,
+    /** A much-loved film lifts all its categories (Best Picture driver above `from`). */
+    halo: { from: 64, perPoint: 0.6 },
+    /** Original score: the music package's bonus. */
+    music: { library: -8, composer: 5, star: 12 } as Record<string, number>,
+    /** Attention by career level: small early films are noticed less (never shut out). */
+    visibility: [-8, -7, -6, -5, -4, -3, -2, -1, 0, 1],
+    campaign: { cut: -2, standard: 0, push: 3 } as Record<string, number>,
+    /** Release plan's `awards` value × this (awards season +4, streaming −5). */
+    releasePoints: 50,
+    festivalBoost: 3,
+  },
   /** Box-office targets rise with commercial reputation above `from` (60 = on target), by perPoint per point. */
   expectations: { from: 60, perPoint: 0.012 },
   posters: { plainBelow: 45, lowBelow: 7_000, midBelow: 40_000 },
@@ -262,7 +286,7 @@ export const TUNING = {
      * A film becomes a masterpiece (B or better) with acclaim (critics AND audience), several awards,
      * or a runaway hit that critics respect. Sequels and classics need seriesExtra more acclaim, and no box-office route.
      */
-    masterpiece: { criticsAt: 87, audienceAt: 84, winsAt: 2, boxOfficeRatio: 4, cultCritics: 72, seriesExtra: 3 },
+    masterpiece: { criticsAt: 87, audienceAt: 84, winsAt: 3, seriesWins: 2, boxOfficeRatio: 4, cultCritics: 72, seriesExtra: 3 },
     offerChance: 0.3, minCareerFilms: 1,
     budgetMult: 1.3, targetMult: 1.15, feeMult: 1.4,
     buzz: 12, openingMult: 1.2, classicBuzz: 6, returningLeadPoints: 5,
@@ -602,8 +626,8 @@ export const TUNING = {
     gradeMult: { A: 1.4, B: 1.15, C: 1, D: 0.6, F: 0 },
     boxOfficeBonusCap: 0.5,
     ratingFloor: 60,
-    nominationBonus: 5,
-    winBonus: 20,
+    nominationBonus: 3,
+    winBonus: 14,
     awardPerLevel: 0.1,
     bonusGoalPoints: 1,
   },

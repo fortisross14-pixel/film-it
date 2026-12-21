@@ -506,3 +506,8 @@ Targets (guarded by `tests/balance.progression.test.ts`, bots play 10 careers on
 - Box-office targets rise with commercial reputation (`expectations`), so beating them stays a challenge.
 - Word of mouth: ~5% of decent films become surprise hits (audience +9, critics +5, longer run).
 Full report: `SIM=1 npx vitest run tests/progression.sim.test.ts` (writes sim-progression.txt).
+
+## Awards season
+- `src/engine/awards.ts`: ten categories (picture, director, lead, supporting, screenplay, cinematography, editing, score, VFX, design), each judged on its own craft, so a so-so film can get a craft nod. A much-loved film lifts all its categories (the "halo"), so masterpieces can sweep.
+- Three steps with luck in each: the buzz (favourite / contender / long shot), the nominations (beat the 5th of a field of rivals), the ceremony (vote with noise). Tuning in `TUNING.awards`.
+- Masterpiece by awards now needs 3 wins (5 for sequels and classics).

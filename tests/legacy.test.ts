@@ -21,7 +21,7 @@ describe('masterpieces', () => {
   it('need a B or better plus one standout', () => {
     expect(isMasterpiece(delivered())).toBe(false);
     expect(isMasterpiece(delivered({ criticsRating: M.criticsAt, publicRating: M.audienceAt }))).toBe(true);
-    expect(isMasterpiece(delivered({ wins: ['Best Picture', 'Best Director'] }))).toBe(true);
+    expect(isMasterpiece(delivered({ wins: ['Best Picture', 'Best Director', 'Best Editing'] }))).toBe(true);
     const f = delivered();
     const hit = { ...f, results: { ...f.results!, boxOffice: f.contract.boxOfficeTarget * M.boxOfficeRatio * 1.3 } };
     expect(isMasterpiece(hit)).toBe(false); // a runaway hit needs some critical respect

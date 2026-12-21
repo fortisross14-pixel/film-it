@@ -104,7 +104,7 @@ describe('grade', () => {
     const good = gradeFilm(f, results({ publicRating: 100, criticsRating: 100, boxOffice: 1e9, nominations: ['X'], wins: ['X'] }));
     const bad = gradeFilm(f, results({ publicRating: 0, criticsRating: 0, boxOffice: 0 }));
     expect(good.rewards.fee).toBeGreaterThan(bad.rewards.fee);
-    expect(good.rewards.awardBonus).toBeGreaterThanOrEqual(TUNING.rewards.nominationBonus + TUNING.rewards.winBonus);
+    expect(good.rewards.awardBonus).toBeGreaterThanOrEqual(TUNING.rewards.winBonus);
     expect(good.rewards.boxOfficeBonus).toBeGreaterThan(0);
     expect(good.rewards.ratingBonus).toBeGreaterThan(0);
     expect(good.rewards.total).toBe(good.rewards.fee + good.rewards.boxOfficeBonus + good.rewards.ratingBonus + good.rewards.awardBonus);
@@ -161,13 +161,13 @@ describe('premiere & delivery', () => {
     expect(festivals).toBeGreaterThan(2);
   });
 
-  it('the big ceremony only notices bigger contracts', () => {
+  it('the awards notice bigger contracts much more', () => {
     const f = premiereProfile('drama', 8000).activeFilm!;
-    const strong = (level: number): Film => ({ ...f, contract: { ...f.contract, level }, scriptQuality: 100, scenes: f.scenes.map((s) => ({ ...s, duration: 'long' as const, takes: s.takes.map((t) => ({ ...t, score: 100, meters: { pace: 100, chemistry: 100, dialogue: 100 } })) })) });
+    const strong = (level: number): Film => ({ ...f, contract: { ...f.contract, level }, scriptQuality: 78, scenes: f.scenes.map((s) => ({ ...s, duration: 'long' as const, takes: s.takes.map((t) => ({ ...t, score: 74, meters: { pace: 74, chemistry: 74, dialogue: 74 } })) })) });
     const main = (level: number) => Array.from({ length: 30 }, (_, i) => computeResults(createRng(i + 1), strong(level)).nominations.filter((n) => !n.startsWith('Festival')).length).reduce((a, b) => a + b, 0);
-    expect(main(1)).toBe(0);
-    expect(main(3)).toBe(0);
+    // A great small film can get noticed, but bigger contracts get much more attention.
     expect(main(10)).toBeGreaterThan(main(5));
+    expect(main(5)).toBeGreaterThan(main(1));
     expect(main(10)).toBeGreaterThan(0);
   });
 
