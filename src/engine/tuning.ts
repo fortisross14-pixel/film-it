@@ -284,7 +284,7 @@ export const TUNING = {
     festivalBoost: 3,
   },
   /** Box-office targets rise with commercial reputation above `from` (60 = on target), by perPoint per point. */
-  expectations: { from: 60, perPoint: 0.012 },
+  expectations: { from: 60, perPoint: 0.016 },
   posters: { plainBelow: 45, lowBelow: 7_000, midBelow: 40_000 },
   /**
    * Flagship projects: a top contract offered to a director with a record (films made) and the
@@ -301,7 +301,7 @@ export const TUNING = {
      * A film becomes a masterpiece (B or better) with acclaim (critics AND audience), several awards,
      * or a runaway hit that critics respect. Sequels and classics need seriesExtra more acclaim, and no box-office route.
      */
-    masterpiece: { criticsAt: 87, audienceAt: 84, winsAt: 3, seriesWins: 2, boxOfficeRatio: 4, cultCritics: 72, seriesExtra: 3 },
+    masterpiece: { criticsAt: 87, audienceAt: 84, winsAt: 3, seriesWins: 2, boxOfficeRatio: 4, cultCritics: 72, seriesExtra: 5 },
     offerChance: 0.3, minCareerFilms: 1,
     budgetMult: 1.3, targetMult: 1.15, feeMult: 1.4,
     buzz: 12, openingMult: 1.2, classicBuzz: 6, returningLeadPoints: 5,
