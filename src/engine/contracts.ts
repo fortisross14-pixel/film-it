@@ -2,7 +2,7 @@
 // Contracts are generated from genre × runtime × budget tier × archetype. The career level
 // (1–10) picks the studio tier and the budget tier: higher up, bigger studios and budgets.
 
-import type { Archetype, BonusGoal, Contract, GenreId, Grade, HardRequirement } from './types';
+import type { Archetype, BonusGoal, Contract, FlagshipGoal, GenreId, Grade, HardRequirement } from './types';
 import type { Rng } from './rng';
 import { makeId } from './rng';
 import { TUNING } from './tuning';
@@ -193,12 +193,55 @@ export interface BoardOptions {
   perks?: string[];
   /** Title of the career's last film, for the pitch. */
   lastTitle?: string;
+  /** Films made in this career and studio confidence: open flagship projects. */
+  films?: number;
+  confidence?: number;
+  /** The last film was a flagship: the next board doesn't offer another straight away. */
+  lastFlagship?: boolean;
+}
+
+export const FLAGSHIP_GOALS: Record<FlagshipGoal, { name: string; why: string }> = {
+  awards: { name: 'Awards contender', why: 'The studio wants the trophies this season: festival recognition and strong reviews.' },
+  record: { name: 'Record breaker', why: 'The studio is betting big on the biggest opening of the year. Break the box office.' },
+  cult: { name: 'Cult classic', why: 'A smaller, daring film the critics will still be talking about in twenty years.' },
+  acclaim: { name: 'Masterpiece', why: 'No compromises: the studio wants the best-reviewed film of your career.' },
+};
+
+/** A top contract for a director the industry trusts, with one big ambition. */
+function flagshipContract(rng: Rng, level: number, o: BoardOptions): Contract {
+  const F = TUNING.flagship;
+  const best = Object.entries(o.mastery ?? {}).filter(([g]) => !o.genres || o.genres.includes(g as GenreId))
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] as GenreId | undefined;
+  const goal = rng.pick(['awards', 'record', 'cult', 'acclaim'] as FlagshipGoal[]);
+  const lvl = Math.min(TUNING.ladder.maxLevel, level + F.levelUp);
+  const c = generateContract(rng, lvl, { genre: best ?? (o.genres ? rng.pick(o.genres) : undefined), avoidStudios: o.avoidStudios, genres: o.genres });
+  const G = F.goals;
+  const scale = F.budget * (goal === 'cult' ? G.cult.budget : 1);
+  const budget = roundTo(c.budget * scale, 500);
+  const boxOfficeTarget = roundTo(c.boxOfficeTarget * (budget / c.budget), 500);
+  const bonus: BonusGoal[] =
+    goal === 'awards' ? [{ kind: 'festivalNomination', points: G.awards.points }, { kind: 'criticsAtLeast', min: G.awards.criticsMin, points: G.awards.points / 2 }]
+    : goal === 'record' ? [{ kind: 'boxOffice', min: roundTo(boxOfficeTarget * G.record.boxOfficeMult, 500), points: G.record.points }]
+    : goal === 'cult' ? [{ kind: 'criticsAtLeast', min: G.cult.criticsMin, points: G.cult.points }]
+    : [{ kind: 'criticsAtLeast', min: G.acclaim.criticsMin, points: G.acclaim.points }];
+  return {
+    ...c,
+    tag: 'flagship',
+    flagship: goal,
+    budget,
+    boxOfficeTarget,
+    marketing: roundTo((c.marketing ?? 0) * (budget / c.budget), 100),
+    bonusGoals: [...bonus, ...c.bonusGoals.filter((b) => !bonus.some((x) => x.kind === b.kind))],
+    rewards: { fee: Math.round((c.rewards.fee * F.fee) / 5) * 5 },
+    pitch: { why: FLAGSHIP_GOALS[goal].why, you: '' },
+  };
 }
 
 /** Why the studio wants you, from your record. */
 function youLine(c: Contract, o: BoardOptions): string {
   const m = o.mastery?.[c.genre] ?? 0;
   const g = genreName(c.genre).toLowerCase();
+  if (c.tag === 'flagship') return `After ${o.films ?? 'several'} films the studios trust you completely. This is a top project, and it's yours if you want it.`;
   if (c.tag === 'landmark') return `You're one of the best ${g} directors working. This is the film people will remember you for.`;
   if (m >= TUNING.mastery.tailoredAt) return `${c.studio.name} wants a ${g} specialist, and your ${g} films got noticed.`;
   if (o.lastTitle && c.level > 1) return `${c.studio.name} saw "${o.lastTitle}" and wants to work with you.`;
@@ -252,6 +295,12 @@ export function generateBoard(rng: Rng, o: BoardOptions): Contract[] {
     };
     const i = board.findIndex((x, k) => k > 0 && x.tag === 'match');
     board[i >= 0 ? i : 1] = special;
+  }
+
+  // Flagship: a director with a record and the studios' trust gets a top project, on top of the rest.
+  const F = TUNING.flagship;
+  if ((o.films ?? 0) >= F.minFilms && (o.confidence ?? 0) >= F.minConfidence && !o.lastFlagship) {
+    board.splice(1, 0, flagshipContract(rng, level, o));
   }
 
   // Box Office King: studios trust you with more money.

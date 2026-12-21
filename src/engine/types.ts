@@ -204,6 +204,8 @@ export type HardRequirement =
   | { kind: 'role'; roleType: RoleType }
   | { kind: 'maxRating'; rating: AgeRating };
 
+export type FlagshipGoal = 'awards' | 'record' | 'cult' | 'acclaim';
+
 export type BonusGoal =
   | { kind: 'topic'; topicId: string; points: number }
   | { kind: 'festivalNomination'; points: number }
@@ -243,7 +245,9 @@ export interface Contract {
   /** Career level this brief belongs to (1–10). Bigger studios and budgets higher up. */
   level: number;
   /** Where it sits on the board: at your level, a safe step down, a stretch up, or a locked teaser. */
-  tag?: 'match' | 'safe' | 'stretch' | 'teaser' | 'tailored' | 'landmark';
+  tag?: 'match' | 'safe' | 'stretch' | 'teaser' | 'tailored' | 'landmark' | 'flagship';
+  /** A flagship project's ambition. */
+  flagship?: FlagshipGoal;
   /** Teasers show what a good grade opens up; they can't be accepted. */
   locked?: boolean;
   /** Director's fee at a C, $K. Scaled by the grade. */

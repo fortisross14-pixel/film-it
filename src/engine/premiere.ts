@@ -231,11 +231,10 @@ export function redCarpet(film: Film) {
 }
 
 export type PosterTier = 'plain' | 'standard' | 'masterpiece';
-/** Which poster art a film earns: decided at the premiere (before it, every film is 'standard'). */
-export function posterTier(r?: Pick<FilmResults, 'criticsRating' | 'publicRating'>): PosterTier {
-  if (!r) return 'standard';
-  const t = TUNING.posters;
-  if (r.criticsRating >= t.masterpieceCritics && r.publicRating >= t.masterpieceAudience) return 'masterpiece';
-  if ((r.criticsRating + r.publicRating) / 2 < t.plainBelow) return 'plain';
+/** Which poster art a film gets: a flagship project gets a masterpiece painting; a flop (after its premiere) the plain drawn poster. */
+export function posterTier(film: Pick<Film, 'contract'> & { results?: Pick<FilmResults, 'criticsRating' | 'publicRating'> }): PosterTier {
+  if (film.contract.tag === 'flagship') return 'masterpiece';
+  const r = film.results;
+  if (r && (r.criticsRating + r.publicRating) / 2 < TUNING.posters.plainBelow) return 'plain';
   return 'standard';
 }

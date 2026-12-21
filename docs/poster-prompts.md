@@ -87,11 +87,58 @@ Add one of these after the style line for even more variety:
 
 ## Masterpiece posters (4 per genre)
 
-A film that wows both critics and audiences gets a masterpiece poster with a thin gold frame.
-Make one 2×2 grid per genre with the base prompt below, then put the genre's four cell lines in order.
-Slice with `python3 scripts/slice_posters.py GRID.png GENRE --cols 2 --rows 2 --masterpiece --name master`.
+Flagship projects (a top contract offered after 4+ films with studio confidence 80+) get a
+masterpiece poster with a gold frame. Make one 2×2 grid per genre: the base prompt, then the
+genre's four lines in order (top-left, top-right, bottom-left, bottom-right). Slice with
+`python3 scripts/slice_posters.py GRID.png GENRE --cols 2 --rows 2 --masterpiece --name master`.
 
 Base prompt:
-> A 2x2 grid of four separate vertical movie posters (2:3), thin white gutters between them, no text, no letters, no logos, no borders. Each one is a legendary, award-winning film poster: museum-quality illustration, rich detail, dramatic lighting, strong central composition, room at the bottom third for a title. Top-left: … Top-right: … Bottom-left: … Bottom-right: …
+> A 2x2 grid of four separate vertical movie posters (2:3 each), thin white gutters between them. No text, no letters, no logos, no credits anywhere. Each is a legendary, award-winning theatrical poster: museum-quality painted illustration, rich detail, dramatic cinematic lighting, one bold central image, the lower third darker and calmer so a title can sit there.
 
-(The full list of 32 cell lines is in the chat message that came with this file; copy them from there.)
+### Action
+1. A lone hero in a torn white vest standing barefoot on broken glass in a burning skyscraper lobby, gun lowered, city lights through shattered windows, 1980s painted blockbuster style.
+2. A man in a tuxedo seen through a gun-barrel spiral of light, a silhouetted woman behind him, golden casino glow, classic 1960s spy-film painting.
+3. A desert war-rig convoy racing through a red sandstorm, chrome and fire, figures on the roof, a huge orange sun, gritty post-apocalyptic illustration.
+4. A soldier with a headband and bow, bare-chested in a jungle river at dusk, a burning helicopter behind, 1980s airbrushed action poster.
+
+### Drama
+1. A man in a fedora seen from behind in an empty grand hall, an orange cat on a desk, warm amber light, 1970s crime-family saga mood.
+2. Rain on a prison yard, a man standing arms wide in a storm at night, lightning, hope and release, painted realism.
+3. A woman in a white dress on a stage under a single spotlight, empty red velvet seats, quiet dignity, award-season prestige look.
+4. A boy on a bench with a box of chocolates beside him, a white feather drifting down, a soft-focus small-town street, golden afternoon light.
+
+### Romance
+1. Two lovers at the prow of a giant ocean liner at sunset, arms outstretched, gold sky, epic 1990s romance painting.
+2. A couple kissing in the rain against a 1940s city street, umbrella fallen, neon reflections, Hollywood golden-age romance.
+3. A woman in a ballgown and a man in tails dancing alone on a moonlit terrace above Paris, Art Nouveau framing, rich jewel tones.
+4. A young couple on a rowing boat on a lake filled with white swans, morning mist, a Southern mansion behind, tender pastel painting.
+
+### Comedy
+1. A man frozen mid-leap in a tiny overcrowded hotel room, bags and pillows flying, bellboys tumbling, bright Mad-magazine style caricature.
+2. A small boy alone in a big house at Christmas, hands on cheeks, mouth open in a scream, burglars sneaking outside, warm painted family-comedy look.
+3. Three friends in a hotel suite the morning after, a tiger on the bed, a baby in a cupboard, a chicken on the sofa, sunny satirical illustration.
+4. A man in a suit dangling from a giant clock face high above a 1920s city street, silent-film comedy, sepia and warm gold.
+
+### Thriller
+1. A woman's silhouette in a shower curtain, a looming shadow behind it, stark black, white and red, iconic 1960s suspense design.
+2. A man in a grey suit running from a crop-duster plane across an empty cornfield, high noon, flat graphic style.
+3. A woman with a moth over her mouth, pale skin, haunting stare, a skull hidden in the moth's wings, cold teal and bone tones.
+4. A taxi driver's eyes in a rear-view mirror, neon New York night, steam from the streets, 1970s gritty paperback painting.
+
+### Horror
+1. A man silhouetted under a streetlamp outside a foggy house at night, a beam of light from an upstairs window, classic possession-film mood.
+2. A swimmer seen from below the water, a giant shark rising from the dark depths, mouth open, deep blue, iconic 1970s creature poster.
+3. Twin girls in blue dresses at the end of an endless hotel corridor with a patterned carpet, a tricycle, eerie symmetry.
+4. A pale hand reaching out of a TV screen full of static in a dark room, a well in the static image, cold green glow.
+
+### Sci-fi
+1. A giant alien egg cracking open with green light in a dark cavern, a lone astronaut in a white suit before it, black and silver minimalism.
+2. A rain-soaked neon megacity, flying cars, a replicant woman's face on a skyscraper screen, orange and teal haze.
+3. A black monolith on the Moon surrounded by astronauts, Earth rising, a sun flare, 1960s space-age painted style.
+4. A desert planet with two suns setting, a young farmer at the edge of a canyon, a robot companion, epic 1970s space-saga painting.
+
+### Fantasy
+1. A small hooded hero holding up a glowing ring before a fiery dark tower, mountains of ash, epic painted fantasy style.
+2. A boy wizard with round glasses on a broomstick above a lake and a castle at night, a white owl, warm windows.
+3. A girl in a red coat stepping through a wardrobe into a snowy forest with a single lamppost, soft winter light.
+4. A huge dragon coiled around a mountain castle at sunset, a knight with a lance below, Pre-Raphaelite painting.

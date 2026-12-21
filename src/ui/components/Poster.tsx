@@ -210,5 +210,5 @@ export function FilmPoster({ film, width = 200 }: { film: import('../../engine/t
     names: d ? order.filter((r) => r.actor).map((r) => ({ name: r.actor!.name, size: d.billing[r.id] ?? 'hidden' })) : [],
     faces: d ? d.faces.map((id) => film.roles.find((r) => r.id === id)?.actor).filter(Boolean) as Actor[] : [],
   };
-  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} width={width} design={d} credits={credits} tier={posterTier(film.results)} />;
+  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} width={width} design={d} credits={credits} tier={posterTier(film)} />;
 }

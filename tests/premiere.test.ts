@@ -181,11 +181,12 @@ describe('premiere & delivery', () => {
 });
 
 describe('posterTier', () => {
-  it('is standard before the premiere, masterpiece for acclaimed hits, plain for flops', async () => {
+  it('flagship projects get masterpiece art, flops the plain poster, the rest paintings', async () => {
     const { posterTier } = await import('../src/engine/premiere');
-    expect(posterTier(undefined)).toBe('standard');
-    expect(posterTier({ criticsRating: 90, publicRating: 80 })).toBe('masterpiece');
-    expect(posterTier({ criticsRating: 90, publicRating: 50 })).toBe('standard');
-    expect(posterTier({ criticsRating: 40, publicRating: 35 })).toBe('plain');
+    const contract = { tag: 'match' } as never;
+    expect(posterTier({ contract })).toBe('standard');
+    expect(posterTier({ contract: { tag: 'flagship' } as never })).toBe('masterpiece');
+    expect(posterTier({ contract, results: { criticsRating: 90, publicRating: 80 } })).toBe('standard');
+    expect(posterTier({ contract, results: { criticsRating: 40, publicRating: 35 } })).toBe('plain');
   });
 });

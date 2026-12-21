@@ -196,7 +196,21 @@ export const TUNING = {
    * (all cast), buzz and critics points at the premiere.
    */
   /** Poster art tier from the premiere: a masterpiece gets its own painting, a flop the plain drawn poster. */
-  posters: { masterpieceCritics: 84, masterpieceAudience: 72, plainBelow: 45 },
+  posters: { plainBelow: 45 },
+  /**
+   * Flagship projects: a top contract offered to a director with a record (films made) and the
+   * studios' trust (confidence). Each has one ambition, worth big bonus points, and gets a
+   * masterpiece poster.
+   */
+  flagship: {
+    minFilms: 4, minConfidence: 80, levelUp: 1, budget: 1.4, fee: 1.6,
+    goals: {
+      awards: { criticsMin: 80, points: 8 },
+      record: { boxOfficeMult: 2, points: 8 },
+      cult: { budget: 0.6, criticsMin: 75, points: 8 },
+      acclaim: { criticsMin: 86, points: 9 },
+    },
+  },
   events: {
     chance: 0.22,
     minWeek: 2,
