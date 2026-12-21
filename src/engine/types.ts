@@ -244,6 +244,18 @@ export interface Franchise {
   films: FranchiseFilm[];
 }
 
+export type WritingFocus = 'dialogue' | 'action' | 'emotion' | 'suspense' | 'humor' | 'spectacle';
+export type WritingStyle = 'classic' | 'naturalistic' | 'witty' | 'dark' | 'lyrical' | 'pulpy';
+
+/** The full script the screenwriter wrote from your key scenes. */
+export interface FullScript {
+  focus: WritingFocus;
+  style: WritingStyle;
+  /** Fingerprint of the key scenes it was written from: changing them makes it out of date. */
+  basis: string;
+  scenes: { heading: string; lines: string[]; /** Index of the key scene, for key scenes. */ key?: number }[];
+}
+
 export type FlagshipGoal = 'awards' | 'record' | 'cult' | 'acclaim';
 
 export type BonusGoal =
@@ -537,6 +549,8 @@ export interface Film {
   shooting?: ShootingState;
   /** Script quality locked in when the script is finished. */
   scriptQuality?: number;
+  /** The screenwriter's full script (from the key scenes, a focus and a style). */
+  fullScript?: FullScript;
   castingScore?: number;
   results?: FilmResults;
   report?: GradeReport;

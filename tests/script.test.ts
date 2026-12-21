@@ -207,12 +207,59 @@ describe('requirements & finish', () => {
   });
   it('needs 2 scenes with actions to lock', () => {
     const f = scene(withCast(), 'short', 'calm', [{ roleId: 'role1', actionId: 'plans' }]);
-    expect(scriptBlockers(f)).toContain('Write at least 2 scenes');
+    expect(scriptBlockers(f)).toContain('Write at least 2 key scenes');
     const g = scene(f, 'long', 'sad', [{ roleId: 'role1', actionId: 'dies' }]);
     expect(scriptBlockers(g)).toEqual([]);
     const done = ok(finishScript(dramaScript()));
     expect(done.phase).toBe('casting');
     expect(done.ledger[0]).toMatchObject({ label: 'Script', phase: 'script' });
     expect(finishScript(done).ok).toBe(false);
+  });
+});
+
+import { FOCUSES, STYLES, fullScriptStale, guidanceFit, scriptScore, writeFullScript, writerChoice } from '../src/engine/screenplay';
+
+describe('screenwriter (full script from key scenes)', () => {
+  it('fits guidance to the genre; the writer on their own picks a decent but not the best choice', () => {
+    const f = dramaScript();
+    const best = [...FOCUSES].sort((a, b) => guidanceFit(f, b.id, 'classic').focus - guidanceFit(f, a.id, 'classic').focus)[0].id;
+    const w = writerChoice(f);
+    expect(w.focus).not.toBe(best);
+    expect(STYLES.map((s) => s.id)).toContain(w.style);
+  });
+  it('writes a deterministic full script containing every key scene in order', () => {
+    const f = dramaScript();
+    const a = ok(writeFullScript(f, 'emotion', 'naturalistic'));
+    const b = ok(writeFullScript(f, 'emotion', 'naturalistic'));
+    expect(a.fullScript).toEqual(b.fullScript);
+    const keys = a.fullScript!.scenes.filter((s) => s.key !== undefined).map((s) => s.key);
+    expect(keys).toEqual(f.scenes.map((_, i) => i));
+    expect(a.fullScript!.scenes.length).toBeGreaterThan(f.scenes.length);
+    expect(a.fullScript!.scenes.every((s) => s.heading && s.lines.length)).toBe(true);
+  });
+  it('goes out of date when a key scene changes', () => {
+    const a = ok(writeFullScript(dramaScript(), 'emotion', 'naturalistic'));
+    expect(fullScriptStale(a)).toBe(false);
+    const edited = ok(removeBeat(a, a.scenes[0].id, 0));
+    expect(fullScriptStale(edited)).toBe(true);
+  });
+  it('scores 80% key scenes + 10% focus + 10% style, and good guidance beats bad', () => {
+    const f = dramaScript();
+    const good = scriptScore(f, undefined, 1, { focus: 'emotion', style: 'naturalistic' });
+    const bad = scriptScore(f, undefined, 1, { focus: 'action', style: 'pulpy' });
+    expect(good.keyScenes).toBe(scriptQuality(f).total);
+    expect(good.total).toBe(Math.round(good.keyScenes * 0.8 + good.focus * 0.1 + good.style * 0.1));
+    expect(good.total).toBeGreaterThan(bad.total);
+  });
+  it('locking writes the full script if missing or stale and stores the blended score', () => {
+    const f = dramaScript();
+    const done = ok(finishScript(f));
+    expect(done.fullScript).toBeDefined();
+    expect(done.scriptQuality).toBe(scriptScore(f).total);
+    const guided = ok(writeFullScript(f, 'emotion', 'naturalistic'));
+    const stale = ok(removeBeat(guided, guided.scenes[0].id, 0));
+    const locked = ok(finishScript(stale));
+    expect(locked.fullScript!.focus).toBe('emotion');
+    expect(fullScriptStale({ ...locked, phase: 'script' })).toBe(false);
   });
 });

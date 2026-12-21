@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { FilmPoster } from '../components/Poster';
 import { TitleField } from '../components/TitleField';
+import { FullScriptView, ScreenwriterPanel } from '../components/Screenwriter';
+import { fullScriptStale, scriptScore } from '../../engine/screenplay';
 import { LOCKED_MSG, useReview } from '../review';
 import type { Beat, Film, RoleType, Scene, Tone } from '../../engine/types';
 import { useGame, useProfile } from '../store';
@@ -36,7 +38,7 @@ function fixBeat(film: Film, beat: Beat): Beat {
   return beat;
 }
 
-type ScriptTab = 'story' | 'scenes' | 'check';
+type ScriptTab = 'story' | 'scenes' | 'writer' | 'check';
 
 export function ScriptEditor() {
   const p = useProfile();
@@ -58,6 +60,8 @@ export function ScriptEditor() {
   };
 
   const quality = useMemo(() => scriptQuality(film, director, level), [film, director, level]);
+  const score = useMemo(() => scriptScore(film, director, level), [film, director, level]);
+  const stale = fullScriptStale(film);
   const reqs = checkRequirements(film);
   const blockers = scriptBlockers(film);
   const met = reqs.filter((r) => r.status === 'met').length;
@@ -73,7 +77,7 @@ export function ScriptEditor() {
   const stepScene = (d: number) => { if (!slots.length) return; const n = slots[(Math.max(0, selIdx) + d + slots.length) % slots.length]; setSel(n.sceneId); };
   const addSceneBubbles = film.scenes.length < TUNING.script.maxScenes && film.roles.length > 0 && (
     <ActionBubbles
-      label="Add a scene"
+      label="Add a key scene"
       primary
       closeOnPick
       actions={TONES.map((t) => ({
@@ -87,13 +91,13 @@ export function ScriptEditor() {
     />
   );
   const tracks: Track[] = [{
-    id: 'V1', name: 'Scenes', tall: true, clips: [],
+    id: 'V1', name: 'Key scenes', tall: true, clips: [],
     lane: <Timeline film={film} selected={selScene?.id ?? null} onSelect={(id) => { select(id); }} onApply={apply} bare />,
   }];
 
   return (
     <>
-      <Panel area="props" tabs={[{ id: 'story', label: 'Story' }, { id: 'scenes', label: `Scenes ${film.scenes.length}` }, { id: 'check', label: `Check ${met}/${reqs.length}` }]} tab={tab} onTab={setTab}>
+      <Panel area="props" tabs={[{ id: 'story', label: 'Story' }, { id: 'scenes', label: `Key scenes ${film.scenes.length}` }, { id: 'writer', label: `Writer${stale ? ' !' : ''}` }, { id: 'check', label: `Check ${met}/${reqs.length}` }]} tab={tab} onTab={setTab}>
         {tab === 'story' && (
           <>
             <CharactersPanel film={film} onApply={apply} />
@@ -110,24 +114,29 @@ export function ScriptEditor() {
             <>
               {addSceneBubbles}
               <SceneList film={film} onOpen={(id) => { setSel(id); setOpen(id); }} />
-              <p className="small muted center">{film.scenes.length}/{TUNING.script.maxScenes} scenes<Hint>4–5 scenes is typical. Drag the clips along the timeline to move them.</Hint></p>
+              <p className="small muted center">{film.scenes.length}/{TUNING.script.maxScenes} key scenes<Hint>4–5 key scenes is typical: the screenwriter fills in the rest (Writer tab). Drag the clips along the timeline to move them.</Hint></p>
             </>
           )
+        )}
+        {tab === 'writer' && (
+          <ScreenwriterPanel film={film} director={director} level={level} onApply={apply} />
         )}
         {tab === 'check' && <CheckPanel film={film} quality={quality} reqs={reqs} cost={scriptCost(film, director, level)} />}
       </Panel>
 
       <Monitor
-        title={selScene ? `Script: Scene ${selIdx + 1}` : 'Script'}
+        title={tab === 'writer' && film.fullScript ? 'Full script' : selScene ? `Key scene ${selIdx + 1}` : 'Script'}
         current={timecode(slot?.start ?? 0)}
         duration={timecode(film.runtime)}
         transport={<>
-          <button aria-label="Previous scene" onClick={() => stepScene(-1)}>⏮</button>
+          <button aria-label="Previous key scene" onClick={() => stepScene(-1)}>⏮</button>
           <button className="play" aria-label="Edit this scene" title="Edit this scene" disabled={!selScene} onClick={() => selScene && setOpen(selScene.id)}>✎</button>
-          <button aria-label="Next scene" onClick={() => stepScene(1)}>⏭</button>
+          <button aria-label="Next key scene" onClick={() => stepScene(1)}>⏭</button>
         </>}
       >
-        {selScene && slot ? (
+        {tab === 'writer' && film.fullScript ? (
+          <FullScriptView film={film} onEditKey={(id) => { setSel(id); setOpen(id); }} />
+        ) : selScene && slot ? (
           <div className="screenplay" onClick={() => setOpen(selScene.id)} role="button" tabIndex={0} aria-label="Edit this scene">
             <div className="sp-head">{selIdx + 1}. {toneById(selScene.tone).name} · Act {slot.act} · {slot.minutes} min</div>
             {selScene.beats.length === 0 && <p className="sp-empty">Nothing happens yet. Tap to write this scene.</p>}
@@ -138,8 +147,8 @@ export function ScriptEditor() {
           </div>
         ) : (
           <div className="slate">
-            <strong>{film.roles.length ? 'No scenes yet' : 'Fade in…'}</strong>
-            <span>{film.roles.length ? 'Add a scene to start writing' : 'Add your characters in Story first'}</span>
+            <strong>{film.roles.length ? 'No key scenes yet' : 'Fade in…'}</strong>
+            <span>{film.roles.length ? 'Add a key scene: the moments your film must have' : 'Add your characters in Story first'}</span>
             {addSceneBubbles}
           </div>
         )}
@@ -150,7 +159,7 @@ export function ScriptEditor() {
         <TitleField film={film} onApply={apply} />
         <Requirements reqs={reqs} />
         <div className="icon-stats">
-          <span title="Script quality"><Glyph name="book" size={16} /> {quality.total}</span>
+          <span title="Script score"><Glyph name="book" size={16} /> {score.total}</span>
           <span title="Runtime"><Glyph name="clock" size={16} /> {film.runtime}′</span>
         </div>
       </Panel>
@@ -179,7 +188,7 @@ export function ScriptEditor() {
       <div className="nle-status">
       <ActionBar>
         <button className="bar-stat" onClick={() => setTab('check')}>
-          <span className="kicker">Quality</span><strong>{quality.total}</strong>
+          <span className="kicker">Script</span><strong>{score.total}</strong>
         </button>
         <button className="bar-stat" onClick={() => setTab('check')}>
           <span className="kicker">Must-haves</span><strong className={met < reqs.length ? 'bad' : 'good'}>{met}/{reqs.length}</strong>
@@ -209,7 +218,7 @@ function CheckPanel({ film, quality, reqs, cost }: { film: Film; quality: Return
       <Requirements reqs={reqs} />
       <div className="card">
         <div className="row between">
-          <h3>Quality</h3>
+          <h3>Key scenes quality</h3>
           <span className="big">{quality.total}</span>
         </div>
         {quality.notes[0] && <p className="small">{quality.notes[0]}</p>}
@@ -250,7 +259,7 @@ function SceneList({ film, onOpen }: { film: Film; onOpen: (id: string) => void 
           <button key={s.id} className={`list-row scene-row t-border-${s.tone}`} onClick={() => onOpen(s.id)}>
             <span className="scene-num">{i + 1}</span>
             <span className="list-main">
-              <strong>{s.beats.length ? s.beats.map((b) => describeBeat(roleName(b.roleId), b.actionId)).join(' · ') : 'Empty scene: add actions'}</strong>
+              <strong>{s.beats.length ? s.beats.map((b) => describeBeat(roleName(b.roleId), b.actionId)).join(' · ') : 'Empty key scene: add actions'}</strong>
               <span className="small muted">
                 <span className={`tone-dot t-${s.tone}`} /> {toneById(s.tone).name} · {sl.minutes} min · Act {sl.act}
                 {clash && <span className="bad"> · tone clash</span>}

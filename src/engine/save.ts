@@ -72,6 +72,7 @@ export function compactFilm(f: Film): Film {
     casting: {},
     rejected: [],
     shooting: undefined,
+    fullScript: f.fullScript ? { ...f.fullScript, scenes: [] } : undefined,
     ledger: [...byPhase].map(([phase, amount]) => ({ label: `${phase[0].toUpperCase()}${phase.slice(1)}`, amount, phase: phase as Film['phase'] })),
   };
 }

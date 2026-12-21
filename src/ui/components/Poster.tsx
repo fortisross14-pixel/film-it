@@ -2,6 +2,9 @@
 // designer's choices — title font/size, director credit, billed star names, a lineup
 // of star faces and a frame. Deterministic per seed. Commissioned art can replace the
 // background via `art`.
+import { useId } from 'react';
+import cloudsUrl from '../../assets/fx/clouds.webp';
+import grainUrl from '../../assets/fx/grain.png';
 import { posterArt } from '../posterArt';
 import { posterOf } from '../../engine/marketing';
 import { posterLook, type PosterLook } from '../posterLook';
@@ -76,13 +79,15 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   installment?: number;
 }) {
   const h = (width * 3) / 2;
+  const uid = useId();
   if (art) return <img src={art} alt={title} width={width} height={h} className="poster" />;
   const style = design?.style ?? GENRE_STYLE[genre];
   const motif = STYLE_MOTIF[style];
   const seedKey = `${seed ?? ''}|${design?.seed ?? ''}|${title}|${style}`;
   const rng = createRng(hash(seedKey));
   const p = PAL[motif];
-  const id = `g${hash(seedKey)}`;
+  // Unique per instance: the same poster can be on screen twice (top bar and a panel).
+  const id = `g${uid.replace(/[^a-zA-Z0-9]/g, '')}`;
   // A painted background for the genre when the game has some (see posterArt.ts).
   const painted = posterArt(genre, hash(artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`), tier, classicId);
   const lookKey = artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`;
@@ -254,14 +259,7 @@ function PaintedArt({ href, look, id }: { href: string; look: PosterLook; id: st
       <defs>
         {f && <filter id={`${id}tone`} colorInterpolationFilters="sRGB">{f}</filter>}
         <clipPath id={`${id}win`}><path d={clip} /></clipPath>
-        <filter id={`${id}clouds`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.011 0.02" numOctaves="4" seed={look.seed} />
-          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.4 0 0 0 -0.85" />
-        </filter>
-        <filter id={`${id}grain`} x="0" y="0" width="100%" height="100%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed={look.seed} />
-          <feColorMatrix type="saturate" values="0" />
-        </filter>
+        <pattern id={`${id}grain`} width="80" height="80" patternUnits="userSpaceOnUse"><image href={grainUrl} width="80" height="80" /></pattern>
         <radialGradient id={`${id}vig`} cx="0.5" cy="0.45" r="0.75"><stop offset="0.5" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.8" /></radialGradient>
         <linearGradient id={`${id}leak`} x1={look.flip ? 1 : 0} y1="0" x2={look.flip ? 0 : 1} y2="0.7"><stop offset="0" stopColor="#ff7a2e" stopOpacity="0.75" /><stop offset="0.45" stopColor="#ff3d6e" stopOpacity="0.25" /><stop offset="0.8" stopColor="#ff3d6e" stopOpacity="0" /></linearGradient>
         <pattern id={`${id}dots`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="2" cy="2" r="0.9" fill="#000" /></pattern>
@@ -271,8 +269,8 @@ function PaintedArt({ href, look, id }: { href: string; look: PosterLook; id: st
         <g transform={look.flip ? 'translate(200 0) scale(-1 1)' : undefined}>
           <image href={href} x={look.flip ? 200 - ix - iw : ix} y={iy} width={iw} height={ih} preserveAspectRatio="xMidYMid slice" filter={f ? `url(#${id}tone)` : undefined} />
         </g>
-        {look.overlay === 'clouds' && <rect x={win.x} y={win.y} width={win.w} height={win.h} filter={`url(#${id}clouds)`} opacity="0.8" />}
-        {look.grain && <rect x={win.x} y={win.y} width={win.w} height={win.h} filter={`url(#${id}grain)`} opacity="0.22" style={{ mixBlendMode: 'overlay' }} />}
+        {look.overlay === 'clouds' && <image href={cloudsUrl} x={win.x} y={win.y} width={win.w} height={win.h} preserveAspectRatio="xMidYMid slice" opacity="0.85" transform={look.seed % 2 ? `translate(${2 * win.x + win.w} 0) scale(-1 1)` : undefined} />}
+        {look.grain && <rect x={win.x} y={win.y} width={win.w} height={win.h} fill={`url(#${id}grain)`} opacity="0.18" style={{ mixBlendMode: 'overlay' }} />}
         {look.overlay === 'vignette' && <rect x={win.x} y={win.y} width={win.w} height={win.h} fill={`url(#${id}vig)`} />}
         {look.overlay === 'leak' && <rect x={win.x} y={win.y} width={win.w} height={win.h} fill={`url(#${id}leak)`} style={{ mixBlendMode: 'screen' }} />}
         {look.overlay === 'halftone' && <rect x={win.x} y={win.y} width={win.w} height={win.h} fill={`url(#${id}dots)`} opacity="0.28" />}

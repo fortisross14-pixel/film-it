@@ -361,3 +361,25 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .bar-poster .poster { border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .side-poster, .brief-poster { display: flex; justify-content: center; margin: 2px 0 10px; }
 .side-poster .poster, .brief-poster .poster { border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+
+/* Actor card numbers: light chips with dark ink everywhere (dark sheets set a light text colour). */
+.actor-card .actor-nums > span { background: #f3e6cc; color: #2a1d14; border: 1px solid #d9c49c; }
+.actor-card .actor-nums > span .glyph { color: #8a5a12; }
+.actor-card .actor-nums > span.need { background: #fbe3a6; border-color: #c8901e; }
+.actor-card .money-line { background: #f3e6cc; color: #2a1d14; }
+.actor-card .money-line strong { color: #2a1d14; }
+.actor-card .money-line strong.good { color: #1f7a3a; }
+.actor-card .money-line strong.bad, .actor-card .money-line .bad, .actor-card .money-line .after.bad strong { color: #b42318; }
+.actor-card .money-line .glyph { color: #8a5a12; }
+
+/* The screenwriter's full script */
+.full-script { font-family: 'Courier Prime', 'Courier New', monospace; background: #fbf6ea; color: #241a12; width: min(680px, 100%); max-height: 100%; overflow: auto; padding: 18px 22px; box-sizing: border-box; align-self: stretch; margin: 0 auto; }
+.fs-title { text-align: center; font-weight: 700; margin: 6px 0; }
+.fs-sub { text-align: center; font-size: .78rem; opacity: .7; margin-bottom: 10px; }
+.fs-stale { background: #fbe3a6; padding: 6px 8px; font-size: .8rem; }
+.full-script.stale { opacity: .7; }
+.fs-scene { margin: 10px 0; padding: 6px 8px; border-left: 3px solid transparent; }
+.fs-scene.key { border-left-color: #c8962e; background: #f6e8c6; }
+.fs-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 700; text-transform: uppercase; font-size: .82rem; }
+.fs-scene p { margin: 4px 0 0; font-size: .85rem; line-height: 1.4; }
+.fs-edit { font: inherit; font-size: .72rem; text-transform: none; padding: 2px 8px; background: #2a1d14; color: #f3e6cc; border-radius: 10px; border: 0; cursor: pointer; }

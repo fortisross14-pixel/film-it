@@ -7,11 +7,12 @@
 // grade on it with a few fixed seeds. Ranges widen the earlier the phase, so the forecast
 // never pretends to know the result.
 
+import { scriptScore } from './screenplay';
 import type { Actor, Film, FilmRecord, FilmResults, Grade, Meter, Profile, ReqSeverity, Scene } from './types';
 import { createRng } from './rng';
 import { SETS, setById } from './data/sets';
 import { directorById } from './data/directors';
-import { checkRequirements, scriptCost, scriptQuality, spent } from './script';
+import { checkRequirements, scriptCost, spent } from './script';
 import { rolePay } from './casting';
 import { METERS, chosenTake, crewWeekCost, predictMeters, setFit, shootWeekCost, takeScore, weeksUsed } from './shooting';
 import { postSummary } from './post';
@@ -72,7 +73,7 @@ function projectFilm(p: Profile, film: Film) {
   const stand = typicalActor(p.actorPool);
   let toCome = 0, weeks = 0;
   // Script not locked: its quality as written, and its cost.
-  const scriptQ = film.scriptQuality ?? scriptQuality(film, director, level).total;
+  const scriptQ = film.scriptQuality ?? scriptScore(film, director, level).total;
   if (film.phase === 'script') toCome += scriptCost(film, director, level);
   // Casting: actors already picked keep their pay; open roles get a typical actor.
   const roles = film.roles.map((r) => {

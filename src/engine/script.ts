@@ -3,6 +3,7 @@
 // Scenes are ordered on the timeline; filler fills the rest of the runtime and is
 // spread evenly between them. All functions are pure and return a new Film.
 
+import { fullScriptStale, scriptScore, writeFullScript, writerChoice } from './screenplay';
 import type {
   ActionDef, Axis, AxisVector, Beat, Billing, DirectorDef, Film, HardRequirement, Role, RoleType, Scene, SceneDuration, Tone,
 } from './types';
@@ -187,7 +188,7 @@ export function setTopic(film: Film, topicId: string | undefined, unlockedTopics
 // ---------------- Scenes ----------------
 
 export function addScene(film: Film, init: Partial<Pick<Scene, 'duration' | 'tone'>> = {}): EditResult & { sceneId?: string } {
-  if (film.scenes.length >= S().maxScenes) return fail(`At most ${S().maxScenes} scenes`);
+  if (film.scenes.length >= S().maxScenes) return fail(`At most ${S().maxScenes} key scenes`);
   const scene: Scene = {
     id: nextId('scene', film.scenes.map((s) => s.id)),
     duration: init.duration ?? 'medium',
@@ -198,7 +199,7 @@ export function addScene(film: Film, init: Partial<Pick<Scene, 'duration' | 'ton
     vfx: 'none',
     sfx: 'none',
   };
-  if (realMinutes({ ...film, scenes: [...film.scenes, scene] }) > film.runtime) return fail('Not enough runtime left for another scene');
+  if (realMinutes({ ...film, scenes: [...film.scenes, scene] }) > film.runtime) return fail('Not enough runtime left for another key scene');
   // Append after the last scene with a small gap (drag it anywhere afterwards).
   const minutes = sceneMinutes(scene.duration, film.runtime);
   const packed = pack(film).scenes;
@@ -563,7 +564,7 @@ export function checkRequirements(film: Film): ReqCheck[] {
 export function scriptBlockers(film: Film): string[] {
   const out: string[] = [];
   if (!film.roles.some((r) => r.type === 'main')) out.push('Add a main character');
-  if (film.scenes.length < S().minScenes) out.push(`Write at least ${S().minScenes} scenes`);
+  if (film.scenes.length < S().minScenes) out.push(`Write at least ${S().minScenes} key scenes`);
   film.scenes.forEach((s, i) => {
     if (!s.beats.length) out.push(`Scene ${i + 1} has no actions`);
     for (const b of s.beats) {
@@ -579,12 +580,20 @@ export function finishScript(film: Film, director?: DirectorDef, level = 1): Edi
   if (film.phase !== 'script') return fail('Script is already locked');
   const blockers = scriptBlockers(film);
   if (blockers.length) return fail(blockers[0]);
+  // The screenwriter writes the full script if you haven't asked (or it's out of date): your
+  // guidance if you gave some, their own choice otherwise.
+  let written = film;
+  if (!film.fullScript || fullScriptStale(film)) {
+    const g = film.fullScript ?? writerChoice(film);
+    const w = writeFullScript(film, g.focus, g.style);
+    if (w.ok) written = w.film;
+  }
   return {
     ok: true,
     film: {
-      ...film,
+      ...written,
       phase: 'casting',
-      scriptQuality: scriptQuality(film, director, level).total,
+      scriptQuality: scriptScore(written, director, level).total,
       ledger: [...film.ledger, { label: 'Script', amount: scriptCost(film, director, level), phase: 'script' }],
     },
   };

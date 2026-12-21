@@ -195,6 +195,40 @@ export const TUNING = {
    * budget), weeks (each also costs a crew week), money back (share of budget), bond, fatigue
    * (all cast), buzz and critics points at the premiere.
    */
+  /**
+   * The screenwriter turns your key scenes into the full script, guided by a focus and a style.
+   * The script score is mostly the key scenes, plus how well focus and style suit the film.
+   */
+  writing: {
+    keyWeight: 0.8, focusWeight: 0.1, styleWeight: 0.1,
+    /** Fit 0–100 of each focus and style per genre. */
+    focusFit: {
+      dialogue: { drama: 95, romance: 85, comedy: 75, thriller: 65, scifi: 50, fantasy: 45, horror: 40, action: 35 },
+      action: { action: 95, scifi: 75, fantasy: 70, thriller: 65, horror: 45, comedy: 40, drama: 25, romance: 20 },
+      emotion: { drama: 95, romance: 95, fantasy: 60, scifi: 50, comedy: 45, horror: 40, thriller: 40, action: 40 },
+      suspense: { thriller: 95, horror: 95, scifi: 65, action: 60, drama: 50, fantasy: 45, romance: 30, comedy: 25 },
+      humor: { comedy: 100, romance: 65, action: 50, fantasy: 50, scifi: 40, horror: 35, drama: 30, thriller: 25 },
+      spectacle: { fantasy: 95, scifi: 95, action: 85, thriller: 40, horror: 45, romance: 35, comedy: 35, drama: 25 },
+    },
+    styleFit: {
+      classic: { drama: 85, romance: 80, thriller: 70, fantasy: 70, action: 60, comedy: 60, scifi: 60, horror: 55 },
+      naturalistic: { drama: 95, romance: 75, thriller: 60, comedy: 55, horror: 50, scifi: 45, action: 40, fantasy: 30 },
+      witty: { comedy: 95, romance: 80, action: 65, thriller: 55, scifi: 55, fantasy: 50, drama: 45, horror: 40 },
+      dark: { horror: 95, thriller: 90, drama: 65, scifi: 65, fantasy: 55, action: 55, romance: 25, comedy: 25 },
+      lyrical: { romance: 90, fantasy: 90, drama: 80, scifi: 60, horror: 45, thriller: 35, comedy: 30, action: 30 },
+      pulpy: { action: 90, horror: 75, scifi: 75, thriller: 70, comedy: 60, fantasy: 60, romance: 30, drama: 25 },
+    },
+    /** What each kind of studio deal likes in a style (added to the fit). */
+    styleArchetype: {
+      award: { naturalistic: 10, lyrical: 10, pulpy: -10 },
+      blockbuster: { pulpy: 8, witty: 5, naturalistic: -5 },
+      crowd: { witty: 8, classic: 5 },
+      indie: { naturalistic: 10, dark: 5, pulpy: -5 },
+      tightship: { classic: 5 },
+    },
+    /** Connecting scenes the writer adds: one per this many filler minutes, within the bounds. */
+    connectEvery: 7, connectMin: 2, connectMax: 14,
+  },
   /** Poster art tier from the premiere: a masterpiece gets its own painting, a flop the plain drawn poster. */
   posters: { plainBelow: 45 },
   /**
