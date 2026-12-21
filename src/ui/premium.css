@@ -342,3 +342,8 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .release-row { padding: 6px 10px; min-height: 44px; }
 .volume-row { display: grid; grid-template-columns: 90px 1fr 44px; align-items: center; gap: 10px; min-height: 44px; }
 .volume-row input { width: 100%; accent-color: #b8892b; }
+
+/* Small screens: the ✓ in list rows sits inline (the floating badge is for tiles), and the
+   monitor's total-length timecode gives way to the transport. */
+.list-row .check { position: static; width: auto; height: auto; background: none; color: var(--good); }
+@media (max-width: 480px) { .nle-tc.dim { display: none; } }
