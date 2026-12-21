@@ -66,7 +66,8 @@ export function awardDrivers(film: Film, ratings: { critics: number; audience: n
   const support = perf.filter((x) => x.r.type !== 'main').sort((a, b) => b.v - a.v)[0];
   const takes = cut.map((s) => chosenTake(s)).filter((t): t is NonNullable<typeof t> => !!t);
   const setTier = (id: string) => ({ basic: 50, advanced: 70, premium: 88 } as Record<string, number>)[setById(id).tier] ?? 60;
-  const music = A().music[film.music] ?? 0;
+  const work = film.postwork;
+  const music = work ? TUNING.postwork.awardScore.base + (TUNING.postwork.awardScore.per100 * Math.max(work.theme, work.moments)) / 100 : A().music[film.music] ?? 0;
   const emo = live.filter((s) => isEmotional(cut.find((x) => x.id === s.sceneId)!));
   const fxPoints = live.reduce((a, s) => a + s.vfx, 0);
   const out: Partial<Record<AwardCategoryId, { v: number; person?: string }>> = {
@@ -80,7 +81,11 @@ export function awardDrivers(film: Film, ratings: { critics: number; audience: n
   if (lead) out.lead = { v: lead.v, person: lead.r.actor!.name };
   if (support) out.supporting = { v: support.v, person: support.r.actor!.name };
   if (film.music !== 'none') out.score = { v: craft(avg((emo.length ? emo : live).map((s) => s.total)) * 0.7 + 30 * 0.3 + music) };
-  if (fxPoints > 0) out.vfx = { v: craft(fxPoints * A().fxPerPoint) };
+  if (fxPoints > 0) {
+    const F = TUNING.postwork.awardFx;
+    const best = work ? cut.map((s) => work.fx[s.id] ?? 0).sort((a, b) => b - a).slice(0, F.scenes) : [];
+    out.vfx = { v: craft(work ? F.base + avg(best) * Math.min(1, F.weightBase + TUNING.post.vfxWeight[film.contract.genre]) : fxPoints * A().fxPerPoint) };
+  }
   return out;
 }
 

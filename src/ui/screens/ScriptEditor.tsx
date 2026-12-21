@@ -155,7 +155,7 @@ export function ScriptEditor() {
       </Monitor>
 
       <Panel area="side" title="Brief">
-        <div className="side-poster"><FilmPoster film={film} width={110} /></div>
+        <div className="side-poster"><FilmPoster film={film} width={180} /></div>
         <TitleField film={film} onApply={apply} />
         <Requirements reqs={reqs} />
         <div className="icon-stats">

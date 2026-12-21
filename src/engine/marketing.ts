@@ -11,7 +11,7 @@
 // (smaller box office, a lower target). Each request takes a week.
 
 import { gear } from './data/upgrades';
-import type { Film, FilmRecord, GenreId, MarketingLevel, PosterDesign, PosterFont, PosterSize, PosterStyle, Role } from './types';
+import type { Contract, Film, FilmRecord, GenreId, MarketingLevel, PosterDesign, PosterFont, PosterSize, PosterStyle, Role } from './types';
 import { TUNING } from './tuning';
 import { createRng } from './rng';
 import { crewWeekCost } from './shooting';
@@ -66,6 +66,20 @@ function rollStyle(film: Film, n: number): { style: PosterStyle; seed: number } 
   return { style: rng.weighted(weights), seed: rng.int(1, 1_000_000) };
 }
 
+/** What a film's painting and treatment are picked from: its franchise's, its contract's, or (older films) its own id. */
+export const posterKey = (film: Film): string => film.franchise?.artSeed ?? film.posterKey ?? `${film.id}|${posterOf(film).seed}`;
+
+/** The title lettering: suits the genre, and changes with each film of a franchise. */
+function posterFont(genre: GenreId, key: string, number = 1): PosterFont {
+  const fonts = POSTER_FONTS.filter((f) => f.fit[genre] >= 55).sort((a, b) => b.fit[genre] - a.fit[genre]);
+  return fonts[(hash(key) + number - 1) % Math.min(fonts.length, 3)].id;
+}
+
+/** The lettering a contract card shows: the same the film will have. */
+export const contractPosterDesign = (c: Contract): Pick<PosterDesign, 'titleFont' | 'titleSize'> => ({
+  titleFont: posterFont(c.genre, c.franchiseRef?.artSeed ?? c.id, c.franchiseRef?.number ?? c.sequelOf?.number), titleSize: 'l',
+});
+
 /**
  * The film's poster. The studio's marketing team makes it (the director doesn't): a font that
  * suits the genre (a franchise changes it each installment), stars billed big, unknowns left off,
@@ -74,9 +88,6 @@ function rollStyle(film: Film, n: number): { style: PosterStyle; seed: number } 
 export function posterOf(film: Film): PosterDesign {
   if (film.poster) return film.poster;
   const genre = film.contract.genre;
-  const fonts = POSTER_FONTS.filter((f) => f.fit[genre] >= 55).sort((a, b) => b.fit[genre] - a.fit[genre]);
-  const k = (film.franchise?.number ?? 1) - 1;
-  const font = fonts[(hash(film.franchise?.artSeed ?? film.id) + k) % Math.min(fonts.length, 3)];
   const cast = film.roles.filter((r) => r.actor);
   const size = (r: Role): PosterSize => {
     const c = starClass(r.actor!.starPower);
@@ -87,7 +98,7 @@ export function posterOf(film: Film): PosterDesign {
   return {
     ...rollStyle(film, 0),
     regenerations: 0,
-    titleFont: font.id,
+    titleFont: posterFont(genre, film.franchise?.artSeed ?? film.posterKey ?? film.id, film.franchise?.number),
     titleSize: 'l',
     directorSize: 's',
     billing: Object.fromEntries(cast.map((r) => [r.id, size(r)])),

@@ -19,7 +19,7 @@ import { toneById } from '../../engine/data/tones';
 import { actionById } from '../../engine/data/actions';
 import { describeBeat, money } from '../../engine/format';
 import { layout, participants } from '../../engine/script';
-import { postSummary } from '../../engine/post';
+import { FULL_WEEK, planCost } from '../../engine/postwork';
 import { describeFx, eventById, eventFx } from '../../engine/events';
 import { play } from '../audio';
 import {
@@ -162,6 +162,7 @@ export function ShootingScreen() {
       </Panel>
 
       <Monitor
+        poster={<FilmPoster film={film} width={200} />}
         title={`Camera A: Scene ${nextIdx + 1}${stageSet ? ` · ${stageSet.name}` : ''}`}
         current={timecode(slotOf(nextScene?.id ?? '')?.start ?? 0)}
         duration={`${kept}/${film.scenes.length} kept`}
@@ -176,7 +177,7 @@ export function ShootingScreen() {
       </Monitor>
 
       <Panel area="side" title="Cast">
-        <div className="side-poster"><FilmPoster film={film} width={96} /></div>
+        <div className="side-poster"><FilmPoster film={film} width={180} /></div>
         <CastStatus film={film} />
       </Panel>
 
@@ -234,8 +235,8 @@ export function ShootingScreen() {
         <ActionBar>
           <span className="bar-stat"><span className="kicker">Takes kept</span><strong>{kept}/{film.scenes.length}</strong></span>
           <button className="primary grow" disabled={blockers.length > 0} onClick={() => {
-            const post = postSummary(film, film.directorLevel ?? 1);
-            return confirm(`Wrap shooting? The filler is shot in one week (${money(crewWeekCost(film))}), then you move to the edit.\n\nThe edit as planned: about ${post.weeks} week${post.weeks === 1 ? '' : 's'} and ${money(post.cost)}. ${budgetLeftShooting(film) - crewWeekCost(film) - post.cost < 0 ? 'That is more than the money left: plan a lighter edit.' : `About ${money(budgetLeftShooting(film) - crewWeekCost(film) - post.cost)} left after that.`}`) && apply(wrapShooting(p));
+            const weekly = planCost(film, FULL_WEEK), left = budgetLeftShooting(film) - crewWeekCost(film);
+            return confirm(`Wrap shooting? The filler is shot in one week (${money(crewWeekCost(film))}), then you move to the edit.\n\nIn the edit, a full week of music, effects and sound costs about ${money(weekly)}, and most films want 2 to 4 of them. You will have ${money(left)} left.${left < weekly * 2 ? ' That is tight: plan a lighter edit.' : ''}`) && apply(wrapShooting(p));
           }}>
             {blockers.length ? blockers[0] : "That's a wrap ›"}
           </button>

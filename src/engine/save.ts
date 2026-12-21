@@ -76,6 +76,7 @@ export function compactFilm(f: Film): Film {
     shooting: undefined,
     // The season's rival lists are only for the ceremony; awardDetails keeps the nominated ones.
     results: f.results?.awardSeason ? { ...f.results, awardSeason: f.results.awardSeason.map(({ nominees: _n, ...e }) => ({ ...e, nominees: [] })) } : f.results,
+    postwork: f.postwork ? { ...f.postwork, event: undefined, eventsSeen: [], log: [] } : undefined,
     fullScript: f.fullScript ? { ...f.fullScript, scenes: [] } : undefined,
     ledger: [...byPhase].map(([phase, amount]) => ({ label: `${phase[0].toUpperCase()}${phase.slice(1)}`, amount, phase: phase as Film['phase'] })),
   };

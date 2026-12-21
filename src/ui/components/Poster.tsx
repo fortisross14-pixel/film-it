@@ -6,10 +6,10 @@ import { useId } from 'react';
 import cloudsUrl from '../../assets/fx/clouds.webp';
 import grainUrl from '../../assets/fx/grain.png';
 import { posterArt } from '../posterArt';
-import { posterOf } from '../../engine/marketing';
+import { contractPosterDesign, posterKey, posterOf } from '../../engine/marketing';
 import { posterLook, type PosterLook } from '../posterLook';
 import { posterTier, type PosterTier } from '../../engine/premiere';
-import type { Actor, GenreId, PosterDesign, PosterFont, PosterSize, PosterStyle, PosterScale } from '../../engine/types';
+import type { Actor, Contract, GenreId, PosterDesign, PosterFont, PosterSize, PosterStyle, PosterScale } from '../../engine/types';
 import { posterScale } from '../../engine/franchise';
 import { createRng } from '../../engine/rng';
 import { Face } from './Face';
@@ -111,12 +111,14 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   };
   // Wrap the title into up to 3 lines that fit the 200-wide poster, shrinking the font if needed.
   const fit = fitTitle(title.toUpperCase(), Math.round(baseSize * look.scale));
-  const tSize = fit.size;
   const lines = fit.lines;
+  const onMatte = !!painted && (look.framing === 'inset' || look.framing === 'arch' || look.framing === 'band');
+  // On a matte the title stays in the strip under the picture, clear of it and of the director's credit.
+  const strip = onMatte && !look.titleTop ? { top: look.framing === 'band' ? 224 : 232, bottom: dirSize ? 280 : 290 } : undefined;
+  const tSize = strip ? Math.min(fit.size, (strip.bottom - strip.top) / (lines.length * 0.95)) : fit.size;
   const titleText = design?.titleFont === 'elegant' ? lines.map((l) => l.charAt(0) + l.slice(1).toLowerCase()) : lines;
   const titleTop = !!painted && look.titleTop;
-  const titleY = titleTop ? 44 + tSize * 0.4 : 262 - (lines.length - 1) * tSize * 0.9 - (dirSize ? 4 : 0);
-  const onMatte = !!painted && (look.framing === 'inset' || look.framing === 'arch' || look.framing === 'band');
+  const titleY = strip ? (strip.top + strip.bottom) / 2 - ((lines.length - 1) * tSize * 0.9) / 2 + tSize * 0.35 : titleTop ? 44 + tSize * 0.4 : 262 - (lines.length - 1) * tSize * 0.9 - (dirSize ? 4 : 0);
   const ink = painted ? look.titleColor : '#f6ecd8';
 
   // Faces lineup: big centre portrait for one face, an ensemble row for several (Avengers-style).
@@ -222,6 +224,13 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
 }
 
 /** A film's own poster, as designed in the poster studio. */
+/** A contract's poster: exactly the one the film will have (same painting, treatment and lettering). */
+export function ContractPoster({ contract: c, title, width, showTitle }: { contract: Contract; title: string; width: number; showTitle?: boolean }) {
+  const ref = c.franchiseRef;
+  return <Poster title={title} genre={c.genre} seed={c.id} artSeed={ref?.artSeed ?? c.id} width={width} showTitle={showTitle} design={contractPosterDesign(c)}
+    scale={ref?.artScale ?? (ref?.artSeed ? 'high' : posterScale(c.budget))} tier={posterTier({ contract: c, franchise: ref })} classicId={ref?.classicId} installment={ref?.artSeed ? ref.number - 1 : 0} />;
+}
+
 export function FilmPoster({ film, width = 200 }: { film: import('../../engine/types').Film; width?: number }) {
   const d = posterOf(film);
   const order = [...film.roles].sort((a, b) => ['lead', 'second', 'support', 'minor'].indexOf(a.billing) - ['lead', 'second', 'support', 'minor'].indexOf(b.billing));
@@ -230,7 +239,7 @@ export function FilmPoster({ film, width = 200 }: { film: import('../../engine/t
     names: d ? order.filter((r) => r.actor).map((r) => ({ name: r.actor!.name, size: d.billing[r.id] ?? 'hidden' })) : [],
     faces: d ? d.faces.map((id) => film.roles.find((r) => r.id === id)?.actor).filter(Boolean) as Actor[] : [],
   };
-  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} artSeed={film.franchise?.artSeed} width={width} design={d} credits={credits} tier={posterTier(film)} scale={film.franchise?.artScale ?? (film.franchise?.artSeed ? 'high' : posterScale(film.contract.budget))} classicId={film.franchise?.classicId} installment={film.franchise?.artSeed ? (film.franchise.number ?? 1) - 1 : 0} />;
+  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} artSeed={posterKey(film)} width={width} design={d} credits={credits} tier={posterTier(film)} scale={film.franchise?.artScale ?? (film.franchise?.artSeed ? 'high' : posterScale(film.contract.budget))} classicId={film.franchise?.classicId} installment={film.franchise?.artSeed ? (film.franchise.number ?? 1) - 1 : 0} />;
 }
 
 const TONE_FILTER: Record<PosterLook['tone'], JSX.Element | null> = {

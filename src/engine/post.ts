@@ -13,6 +13,7 @@ import { directorById } from './data/directors';
 import { specialtyScale } from './director';
 import { budgetScale, realMinutes, sceneMinutes } from './script';
 import { chosenTake, crewWeekCost } from './shooting';
+import { houseOf } from './postCrews';
 import { gear, UNLOCKED_BY, upgradeById } from './data/upgrades';
 
 export type PostResult = { ok: true; film: Film } | { ok: false; reason: string };
@@ -25,8 +26,8 @@ export const MUSIC_TIERS: MusicTier[] = ['none', 'library', 'composer', 'star'];
 
 const replace = (film: Film, scene: Scene): Film => ({ ...film, scenes: film.scenes.map((s) => (s.id === scene.id ? scene : s)) });
 const editor = (film: Film, level: number) => specialtyScale(directorById(film.directorId), 'post', level);
-const costMult = (film: Film, level: number) => budgetScale(film.contract.budget) * (1 - P().editorDiscount * editor(film, level));
-const boost = (film: Film, level: number) => 1 + P().editorBoost * editor(film, level);
+export const costMult = (film: Film, level: number) => budgetScale(film.contract.budget) * (1 - P().editorDiscount * editor(film, level));
+export const boost = (film: Film, level: number) => 1 + P().editorBoost * editor(film, level);
 
 // ---------------- Edits ----------------
 
@@ -82,9 +83,20 @@ export const isEmotional = (s: Scene) =>
 
 const hasStunts = (s: Scene) => s.beats.some((b) => actionById(b.actionId).stunt);
 
+const W = () => TUNING.postwork;
+
+/** The direction the effects follow: yours, or the house's favourite. */
+export const fxApproachOf = (film: Film) => film.postwork?.fxApproach ?? houseOf(film).best[0];
+
+/** How much a scene gains from the score's big moments (0–1). */
+export const momentShare = (s: Scene) => (isEmotional(s) ? 1 : s.tone === 'thrill' || s.tone === 'scary' ? W().tenseShare : 0);
+
 /** Raw polish points for one slot, before diminishing returns. */
 function slotPoints(film: Film, s: Scene, kind: PolishKind, level: number): number {
-  const [, , points] = P().tiers[kind][s[kind]];
+  const w = film.postwork;
+  const points = !w ? P().tiers[kind][s[kind]][2]
+    : kind === 'vfx' ? ((w.fx[s.id] ?? 0) / 100) * W().points.vfx * W().approach[fxApproachOf(film)].points
+    : ((w.sound[s.id] ?? 0) / 100) * W().points.sfx;
   const weight = (kind === 'vfx' ? P().vfxWeight : P().sfxWeight)[film.contract.genre];
   return points * weight * (hasStunts(s) ? P().stuntSceneMult : 1) * boost(film, level);
 }
@@ -111,7 +123,8 @@ export function sceneScores(film: Film, level = 1): SceneScore[] {
   const m = P().music[film.music];
   return film.scenes.filter((s) => !s.cut).map((s) => {
     const take = chosenTake(s)?.score ?? 0;
-    const music = (m.flat + (isEmotional(s) ? m.emotional : 0)) * boost(film, level);
+    const w = film.postwork;
+    const music = (w ? (w.theme * W().points.theme + w.moments * W().points.moments * momentShare(s)) / 100 : m.flat + (isEmotional(s) ? m.emotional : 0)) * boost(film, level);
     const v = vfx[s.id] ?? 0, f = sfx[s.id] ?? 0;
     const r = (n: number) => Math.round(n * 10) / 10;
     return { sceneId: s.id, take, music: r(music), vfx: r(v), sfx: r(f), total: Math.round(clamp(take + music + v + f)) };
@@ -123,7 +136,10 @@ export function overproduction(film: Film): number {
   const w = P().vfxWeight[film.contract.genre];
   const excess = Math.max(0, P().overproductionBelowWeight - w) / P().overproductionBelowWeight;
   if (!excess) return 0;
-  const pts = film.scenes.filter((s) => !s.cut).reduce((a, s) => a + P().tiers.vfx[s.vfx][2], 0);
+  const work = film.postwork;
+  const pts = film.scenes.filter((s) => !s.cut).reduce((a, s) => a + (work
+    ? ((work.fx[s.id] ?? 0) / 100) * W().overAt100 * W().approach[fxApproachOf(film)].over
+    : P().tiers.vfx[s.vfx][2]), 0);
   return Math.round(Math.min(P().overproductionCap, pts * excess * P().overproductionPerPoint));
 }
 
@@ -146,7 +162,8 @@ export interface PostSummary {
 }
 
 export function postSummary(film: Film, level = 1): PostSummary {
-  const mult = costMult(film, level);
+  const work = film.postwork;
+  const mult = work ? 0 : costMult(film, level); // weekly work is paid week by week
   const live = film.scenes.filter((s) => !s.cut);
   const m = P().music[film.music];
   const musicCost = Math.round(m.cost * mult);
@@ -160,7 +177,8 @@ export function postSummary(film: Film, level = 1): PostSummary {
   }
   polishCost = Math.round(polishCost);
   days = Math.round(days * (1 - TUNING.directors.schedulePostDaysCut * specialtyScale(directorById(film.directorId), 'schedule', level)));
-  const weeks = Math.ceil(days / P().daysPerWeek);
+  // Weekly post: the cut is assembled while the others work, so only an untouched film still needs a week.
+  const weeks = work ? (work.weeks ? 0 : 1) : Math.ceil(days / P().daysPerWeek);
   const crewCost = Math.round(crewWeekCost(film) * P().crewShare) * weeks;
   const scores = sceneScores(film, level);
   const liveFilm = { ...film, scenes: live };
@@ -227,7 +245,7 @@ export function finishPost(film: Film, level = 1): PostResult {
     ...film.ledger,
     ...(s.musicCost ? [{ label: `Music: ${film.music}`, amount: s.musicCost, phase: 'post' as const }] : []),
     ...(s.polishCost ? [{ label: 'VFX & SFX', amount: s.polishCost, phase: 'post' as const }] : []),
-    { label: `Post crew: ${s.weeks} week${s.weeks > 1 ? 's' : ''}`, amount: s.crewCost, phase: 'post' as const },
+    ...(s.weeks ? [{ label: `Post crew: ${s.weeks} week${s.weeks > 1 ? 's' : ''}`, amount: s.crewCost, phase: 'post' as const }] : []),
   ];
   return {
     ok: true,

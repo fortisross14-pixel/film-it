@@ -75,13 +75,13 @@ export function Panel<T extends string>({ title, tabs, tab, onTab, actions, area
 }
 
 /** The Program monitor: a picture, its timecodes and transport controls. */
-export function Monitor({ title, current, duration, children, transport, area = 'monitor' }: {
-  title: ReactNode; current?: string; duration?: string; children: ReactNode; transport?: ReactNode; area?: string;
+export function Monitor({ title, current, duration, children, transport, poster, area = 'monitor' }: {
+  title: ReactNode; current?: string; duration?: string; children: ReactNode; transport?: ReactNode; /** The film's poster, hung beside the picture. */ poster?: ReactNode; area?: string;
 }) {
   return (
     <section className="nle-panel nle-monitor" style={{ gridArea: area }}>
       <header className="nle-panel-head"><span className="nle-panel-title">{title}</span><span className="nle-panel-menu" aria-hidden="true">≡</span></header>
-      <div className="nle-screen">{children}</div>
+      <div className="nle-screen">{poster && <div className="screen-poster">{poster}</div>}{children}</div>
       <div className="nle-monitor-bar">
         <span className="nle-tc">{current ?? '00:00:00:00'}</span>
         <span className="nle-fit">Fit ▾</span>

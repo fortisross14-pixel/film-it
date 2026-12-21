@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LOCKED_MSG, useReview } from '../review';
-import { gear, upgradeById, UNLOCKED_BY } from '../../engine/data/upgrades';
-import type { Film, MusicTier, PolishTier, Scene } from '../../engine/types';
+import type { Film, MusicTier, PostPlan, Scene } from '../../engine/types';
 import { useGame, useProfile } from '../store';
 import { sceneName, stageCast } from './ShootingScreen';
 import { ActionBar, Sheet, useToast } from '../components/ui';
@@ -15,30 +14,28 @@ import { toneById } from '../../engine/data/tones';
 import { describeBeat, money } from '../../engine/format';
 import { layout, spent } from '../../engine/script';
 import { METERS, chosenTake, weeksUsed } from '../../engine/shooting';
-import {
-  MUSIC_TIERS, POLISH_TIERS, autoPolish, chooseTake, cutRisks, finishPost, isEmotional, postSummary, sceneScores, setCut, setMusic, setPolish,
-  type PolishKind, type PostResult, type SceneScore,
-} from '../../engine/post';
+import { chooseTake, cutRisks, isEmotional, postSummary, sceneScores, setCut, type PostResult, type SceneScore } from '../../engine/post';
+import { DEPTS, IDLE, decidePostEvent, lockCut, openPost, planCost, suggestPlan, workWeek } from '../../engine/postwork';
+import { composerOf } from '../../engine/postCrews';
+import { MUSIC_STYLES } from '../../engine/data/postCrew';
+import { CrewDirection, PostEventSheet, WeekPlanner, WeekReportCard, weekReport, type WeekReport } from '../components/PostDesk';
+import { FilmPoster } from '../components/Poster';
+import { play } from '../audio';
 
-const MUSIC_TEXT: Record<MusicTier, string> = {
-  none: 'No score',
-  library: 'Library music: small flat bonus',
-  composer: 'Composer: bonus on emotional scenes',
-  star: 'Star composer: large bonus, Best Score eligible',
-};
+const MUSIC_TEXT: Record<MusicTier, string> = { none: 'No score', library: 'Library music', composer: 'Composer', star: 'Star composer' };
 const BEAT_MS = 1400;
 
 /** "Take 2" (or the old version name for takes from older saves). */
 const takeLabel = (scene: Scene, t: Scene['takes'][number]) => (t.version === 'take' ? `Take ${scene.takes.indexOf(t) + 1}` : `${t.version} cut`);
 
-type PostTab = 'scenes' | 'sound' | 'poster' | 'marketing';
+type PostTab = 'week' | 'crew' | 'poster' | 'marketing';
 
 export function PostScreen() {
   const p = useProfile();
   const { update } = useGame();
-  const film = p.activeFilm!;
+  const film = useMemo(() => openPost(p.activeFilm!), [p.activeFilm]);
   const level = film.directorLevel ?? p.directors[film.directorId]?.level ?? 1;
-  const [tab, setTab] = useState<PostTab>('scenes');
+  const [tab, setTab] = useState<PostTab>('week');
   const [sel, setSel] = useState<string | undefined>(film.scenes.find((x) => !x.cut)?.id);
   const [playing, setPlaying] = useState(false);
   const [watchAll, setWatchAll] = useState(false);
@@ -47,6 +44,13 @@ export function PostScreen() {
   const budgetLeft = film.contract.budget - spent(film);
   const scoreOf = (id: string) => summary.scores.find((s) => s.sceneId === id);
   const review = useReview();
+  const [plan, setPlan] = useState<PostPlan>(() => (film.phase === 'post' ? suggestPlan(film, budgetLeft) : IDLE));
+  const [report, setReport] = useState<WeekReport>();
+  const before = p.filmography.filter((r) => r.careerId && r.careerId === film.careerId);
+  const known = {
+    composer: before.map((r) => r.film.postwork?.composerId).filter((x): x is string => !!x),
+    house: before.map((r) => r.film.postwork?.houseId).filter((x): x is string => !!x),
+  };
   const apply = (r: PostResult) => {
     if (review.readOnly) return toast.show(LOCKED_MSG), false;
     if (!r.ok) return toast.show(r.reason), false;
@@ -57,6 +61,17 @@ export function PostScreen() {
   const lateBy = finishWeek - film.contract.deadlineWeeks;
   const after = budgetLeft - summary.cost;
 
+  const idle = DEPTS.every((d) => plan[d].effort === 'off');
+  const work = () => {
+    // A scene cut since it was picked goes back to "all scenes".
+    const safe = (t: string) => (film.scenes.some((x) => x.id === t && !x.cut) ? t : 'all');
+    const r = workWeek(film, { ...plan, fx: { ...plan.fx, target: safe(plan.fx.target) }, sound: { ...plan.sound, target: safe(plan.sound.target) } });
+    if (!apply(r) || !r.ok) return;
+    play('keep');
+    setReport(weekReport(film, r.film, planCost(film, plan)));
+    setTab('week');
+  };
+
   const slots = layout(film);
   const live = film.scenes.filter((x) => !x.cut);
   const selScene = film.scenes.find((x) => x.id === sel) ?? live[0] ?? film.scenes[0];
@@ -66,7 +81,7 @@ export function PostScreen() {
   const step = (d: number) => { const n = film.scenes[(selIdx + d + film.scenes.length) % film.scenes.length]; if (n) pick(n.id); };
   const clipsOf = (kind: 'vfx' | 'sfx') => film.scenes.filter((x) => !x.cut && x[kind] !== 'none').map((x) => ({
     id: `${kind}-${x.id}`, start: slotOf(x.id)?.start ?? 0, len: slotOf(x.id)?.minutes ?? 0, kind: kind === 'vfx' ? 'fx' as const : 'sfx' as const,
-    label: `${kind === 'vfx' ? 'VFX' : 'SFX'} · ${x[kind]}`, selected: x.id === selScene?.id, onClick: () => pick(x.id),
+    label: `${kind === 'vfx' ? 'VFX' : 'SFX'} · ${film.postwork ? film.postwork[kind === 'vfx' ? 'fx' : 'sound'][x.id] ?? 0 : x[kind]}`, selected: x.id === selScene?.id, onClick: () => pick(x.id),
   }));
   const tracks: Track[] = [
     { id: 'V2', name: 'Effects', clips: clipsOf('vfx') },
@@ -77,7 +92,7 @@ export function PostScreen() {
         selected: x.id === selScene?.id, onClick: () => pick(x.id), title: sceneName(film, x),
       })),
     },
-    { id: 'A1', name: 'Music', clips: film.music === 'none' ? [] : [{ id: 'music', start: 0, len: film.runtime, kind: 'music', label: `♪ ${MUSIC_TEXT[film.music].split(':')[0]}` }] },
+    { id: 'A1', name: 'Music', clips: film.music === 'none' ? [] : [{ id: 'music', start: 0, len: film.runtime, kind: 'music', label: `♪ ${film.postwork ? `${MUSIC_STYLES.find((m) => m.id === (film.postwork!.musicStyle ?? composerOf(film).best[0]))!.name} score by ${composerOf(film).name}` : MUSIC_TEXT[film.music]}` }] },
     { id: 'A2', name: 'Sound FX', clips: clipsOf('sfx') },
   ];
   const take = selScene && chosenTake(selScene);
@@ -88,7 +103,9 @@ export function PostScreen() {
   return (
     <>
       <Panel area="props" className={review.readOnly ? "look-only" : ""} title={selScene ? `Properties · Scene ${selIdx + 1}` : 'Properties'}>
-        {selScene && <SceneEdit film={film} scene={selScene} index={selIdx} score={scoreOf(selScene.id)} onApply={apply} />}
+        {selScene && <SceneEdit film={film} scene={selScene} index={selIdx} score={scoreOf(selScene.id)} onApply={apply}
+          focused={(k) => plan[k].effort !== 'off' && plan[k].target === selScene.id}
+          onFocus={review.readOnly ? undefined : (k) => { setPlan({ ...plan, [k]: { effort: plan[k].effort === 'off' ? 'steady' : plan[k].effort, target: selScene.id } }); setTab('week'); }} />}
       </Panel>
 
       {playing && selScene && take ? (
@@ -97,6 +114,7 @@ export function PostScreen() {
         </section>
       ) : (
         <Monitor
+          poster={<FilmPoster film={film} width={200} />}
           title={`Program: ${film.title}`}
           current={timecode(slotOf(selScene?.id ?? '')?.start ?? 0)}
           duration={timecode(film.runtime)}
@@ -116,34 +134,21 @@ export function PostScreen() {
         </Monitor>
       )}
 
-      <Panel area="side" className={review.readOnly ? "look-only" : ""} tabs={[{ id: 'sound', label: 'Music & FX' }, { id: 'poster', label: 'Poster' }, { id: 'marketing', label: 'Marketing' }]} tab={tab === 'scenes' ? 'sound' : tab} onTab={(t) => setTab(t as PostTab)}>
-        {(tab === 'sound' || tab === 'scenes') && (
+      <Panel area="side" className={`post-desk ${review.readOnly ? 'look-only' : ''}`} tabs={[{ id: 'week', label: 'This week' }, { id: 'crew', label: 'Crew & style' }, { id: 'poster', label: 'Poster' }, { id: 'marketing', label: 'Marketing' }]} tab={tab} onTab={(t) => setTab(t as PostTab)}>
+        {tab === 'week' && !film.postwork && <p className="small muted">This film was edited before weekly post-production existed.</p>}
+        {tab === 'week' && film.postwork && (
           <>
-            <div className="section-label">Music</div>
-            <div className="list">
-              {MUSIC_TIERS.map((m) => {
-                const cost = postSummary({ ...film, music: m }, level).musicCost;
-                const locked = !gear(film.upgrades).music.includes(m);
-                return (
-                  <button key={m} disabled={locked} className={`list-row pick ${film.music === m ? 'on' : ''} ${locked ? 'locked' : ''}`} onClick={() => apply(setMusic(film, m))}>
-                    <span className="list-main"><strong>{locked ? '🔒 ' : ''}{MUSIC_TEXT[m].split(':')[0]}</strong><span className="small muted">{locked ? `Needs the ${upgradeById(UNLOCKED_BY[m]!)?.name}` : money(cost)}</span></span>
-                    {film.music === m && <span className="check">✓</span>}
-                  </button>
-                );
-              })}
-            </div>
-            <AutoPolish film={film} budgetLeft={budgetLeft} level={level} onApply={apply} />
+            {report && <WeekReportCard r={report} onClose={() => setReport(undefined)} />}
+            <WeekPlanner film={film} plan={plan} setPlan={setPlan} budgetLeft={budgetLeft} weeksLeft={film.contract.deadlineWeeks - weeksUsed(film)} onApply={apply} />
             <div className="icon-stats">
               <span title="Best scene"><Glyph name="up" size={16} /> {summary.best}</span>
               <span title="Worst scene" className={summary.worst < 50 ? 'bad' : ''}><Glyph name="down" size={16} /> {summary.worst}</span>
               <span title="Filler minutes"><Glyph name="clock" size={16} /> {summary.fillerMinutes}′</span>
-              {summary.overproduction > 0 && <span className="bad" title="Too much CGI for this genre"><Glyph name="sparkle" size={16} /> −{summary.overproduction}</span>}
+              {summary.overproduction > 0 && <span className="bad" title="Too much CGI for this genre">Too many effects: critics −{summary.overproduction}</span>}
             </div>
-            <Details label="Costs">
-              <p className="small">Music {money(summary.musicCost)} · VFX/SFX {money(summary.polishCost)} · crew {money(summary.crewCost)} = <strong>{money(summary.cost)}</strong> · {summary.weeks} wk</p>
-            </Details>
           </>
         )}
+        {tab === 'crew' && film.postwork && <CrewDirection film={film} known={known} onApply={apply} />}
         {tab === 'poster' && <PosterStudio film={film} history={p.filmography} onApply={apply} />}
         {tab === 'marketing' && <MarketingCard film={film} onApply={apply} />}
       </Panel>
@@ -167,50 +172,34 @@ export function PostScreen() {
           <FilmPlayer film={film} onClose={() => setWatchAll(false)} />
         </Sheet>
       )}
+      {film.postwork?.event && !review.readOnly && <PostEventSheet film={film} onChoose={(c) => apply({ ok: true, film: decidePostEvent(film, c) })} />}
       {toast.node}
 
       <div className="nle-status">
         <ActionBar>
           <span className="bar-stat"><span className="kicker">Final cut</span><strong>{summary.cutQuality}</strong></span>
-          <span className="bar-stat"><span className="kicker">Budget after</span><strong className={after < 0 ? 'bad' : ''}>{money(after)}</strong></span>
-          <span className="bar-stat"><span className="kicker">Done week</span><strong className={lateBy > 0 ? 'bad' : ''}>{finishWeek}/{film.contract.deadlineWeeks}</strong></span>
-          <button className="primary grow" onClick={() => confirm('Lock the final cut and go to the premiere?') && apply(finishPost(film, level))}>Export to premiere ›</button>
+          <span className="bar-stat"><span className="kicker">Budget left</span><strong className={after < 0 ? 'bad' : ''}>{money(after)}</strong></span>
+          <span className="bar-stat"><span className="kicker">Week</span><strong className={lateBy > 0 ? 'bad' : ''}>{finishWeek}/{film.contract.deadlineWeeks}</strong></span>
+          <button className="primary grow" disabled={idle || review.readOnly || !film.postwork} onClick={work}>{idle ? 'Give someone work' : `Work this week · ${money(planCost(film, plan))}`}</button>
+          <button className="export-btn" onClick={() => confirm(film.postwork?.weeks ? 'Lock the final cut and go to the premiere?' : 'Lock the cut with no music, effects or sound work? The film goes out bare.') && apply(lockCut(film))}>Export to premiere ›</button>
         </ActionBar>
       </div>
     </>
   );
 }
 
-function AutoPolish({ film, budgetLeft, level, onApply }: { film: Film; budgetLeft: number; level: number; onApply: (r: PostResult) => boolean }) {
-  const [amount, setAmount] = useState(Math.max(0, Math.round(budgetLeft * 0.3)));
-  const max = Math.max(0, budgetLeft);
-  return (
-    <div className="card">
-      <h3>Auto-polish</h3>
-      <input type="range" min={0} max={max} step={50} value={Math.min(amount, max)} onChange={(e) => setAmount(Number(e.target.value))} className="wide" aria-label="Auto-polish budget" />
-      <button className="wide" disabled={amount <= 0} onClick={() => onApply({ ok: true, film: autoPolish(film, amount, level) })}>Spend up to {money(amount)}</button>
-    </div>
-  );
-}
-
 function SceneEdit({
-  film, scene, index, score, onApply,
-}: { film: Film; scene: Scene; index: number; score?: SceneScore; onApply: (r: PostResult) => boolean }) {
+  film, scene, index, score, onApply, onFocus, focused,
+}: { film: Film; scene: Scene; index: number; score?: SceneScore; onApply: (r: PostResult) => boolean; onFocus?: (kind: 'fx' | 'sound') => void; focused: (kind: 'fx' | 'sound') => boolean }) {
   const take = chosenTake(scene);
   const [playing, setPlaying] = useState(false);
-  const tierRow = (kind: PolishKind) => (
-    <>
-      <div className="section-label">{kind === 'vfx' ? 'Visual effects' : 'Sound effects'}</div>
-      <div className="seg">
-        {POLISH_TIERS.map((t: PolishTier) => {
-          const locked = !gear(film.upgrades).polish.includes(t);
-          return (
-            <button key={t} disabled={scene.cut || locked} title={locked ? `Needs the ${upgradeById(UNLOCKED_BY[t]!)?.name}` : undefined} className={scene[kind] === t ? 'on' : ''} onClick={() => onApply(setPolish(film, scene.id, kind, t))}>{locked ? `🔒 ${t}` : t}</button>
-          );
-        })}
-      </div>
-      {!gear(film.upgrades).polish.includes('premium') && <p className="small muted">Bigger effects need the {upgradeById(gear(film.upgrades).polish.includes('pro') ? 'post2' : 'post1')?.name} (Shop → Team).</p>}
-    </>
+  const workRow = (kind: 'fx' | 'sound') => (
+    <div className="pd-scene-row">
+      <span>{kind === 'fx' ? 'Visual effects' : 'Sound'}</span>
+      <span className="bar"><span style={{ width: `${film.postwork?.[kind][scene.id] ?? 0}%` }} /></span>
+      <strong>{film.postwork?.[kind][scene.id] ?? 0}</strong>
+      {onFocus && <button className={focused(kind) ? 'on' : ''} onClick={() => onFocus(kind)}>{focused(kind) ? '✓ This week' : 'Work on it'}</button>}
+    </div>
   );
   return (
     <div className={`stack ${scene.cut ? 'cut' : ''}`} data-scene={index}>
@@ -243,8 +232,7 @@ function SceneEdit({
               ))}
             </select>
           </label>
-          {tierRow('vfx')}
-          {tierRow('sfx')}
+          {film.postwork && <>{workRow('fx')}{workRow('sound')}</>}
           {score && (
             <div className="score-brief">
               <strong className="big-inline">{score.total}</strong>
@@ -315,7 +303,7 @@ export function Playback({ film, scene, score, onClose, onEnded, heading }: { fi
 export function FilmPlayer({ film, onClose }: { film: Film; onClose: () => void }) {
   const scenes = film.scenes.filter((s) => !s.cut && chosenTake(s));
   const [i, setI] = useState(-1); // -1 = title card, scenes.length = end card
-  const scores = sceneScores(film);
+  const scores = sceneScores(film, film.directorLevel ?? 1);
   useEffect(() => {
     if (i !== -1) return;
     const t = window.setTimeout(() => setI(0), 1800);
@@ -326,7 +314,7 @@ export function FilmPlayer({ film, onClose }: { film: Film; onClose: () => void 
       <div className="card film-card-player">
         <div className="row between"><span className="kicker light">{i === -1 ? 'Now showing' : 'The end'}</span><button className="ghost-dark" onClick={onClose}>Close</button></div>
         <div className="film-card-title">{i === -1 ? film.title : 'The End'}</div>
-        <div className="kicker light">{i === -1 ? `A film by ${film.directorName ?? ''}` : `Final cut ${postSummary(film).cutQuality}`}</div>
+        <div className="kicker light">{i === -1 ? `A film by ${film.directorName ?? ''}` : `Final cut ${postSummary(film, film.directorLevel ?? 1).cutQuality}`}</div>
         {i >= scenes.length && <button className="primary" onClick={() => setI(-1)}>Watch again</button>}
       </div>
     );

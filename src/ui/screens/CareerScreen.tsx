@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useGame, useProfile } from '../store';
 import { Shell, type NavItem } from '../components/Shell';
 import { Coins, Film, Home, Reel } from '../components/Icons';
-import { Poster } from '../components/Poster';
+import { ContractPoster } from '../components/Poster';
 import { ContractDetails, ContractFacts, GenreBadge, contractGenre } from '../components/ContractCard';
 import { Difficulty, Sheet, Stat } from '../components/ui';
 import { directorById } from '../../engine/data/directors';
@@ -16,7 +16,6 @@ import { careerName, confidenceBand, confidenceOf, parkCareer, retireCareer } fr
 import { money } from '../../engine/format';
 import { TUNING } from '../../engine/tuning';
 import type { Contract, DirectorDef } from '../../engine/types';
-import { posterScale } from '../../engine/franchise';
 import { FilmographyTab } from './tabs/FilmographyTab';
 import { LevelBar, MoneyPill } from './StudioScreen';
 import { StoryCard } from '../components/CareerStory';
@@ -76,7 +75,7 @@ function ContractList({ d }: { d: DirectorDef }) {
           return (
             <button key={x.id} className={`contract-card ${x.locked ? 'locked' : ''}`} onClick={() => setOpen(x)}>
               <span className="cc-poster">
-                <Poster title={x.title ?? contractGenre(x)} genre={x.genre} seed={x.id} artSeed={x.franchiseRef?.artSeed} scale={x.franchiseRef?.artScale ?? (x.franchiseRef?.artSeed ? 'high' : posterScale(x.budget))} width={200} showTitle={!x.locked} tier={x.tag === 'flagship' || x.franchiseRef?.classicId ? 'masterpiece' : 'standard'} classicId={x.franchiseRef?.classicId} installment={x.franchiseRef?.artSeed ? x.franchiseRef.number - 1 : 0} />
+                <ContractPoster contract={x} title={x.title ?? contractGenre(x)} width={200} showTitle={!x.locked} />
                 {badge && <span className="cc-badge">{badge}</span>}
                 {x.locked && <span className="cc-lock">🔒 Level {x.level}</span>}
                 {!x.locked && fit.tone === 'good' && <span className="cc-fit" title={fit.text}>★</span>}
@@ -111,7 +110,7 @@ function ContractList({ d }: { d: DirectorDef }) {
         >
           {open.locked && <p className="small">🔒 Reach level {open.level} to take briefs like this.</p>}
           <div className="contract-hero">
-            <Poster title={open.title ?? contractGenre(open)} genre={open.genre} seed={open.id} artSeed={open.franchiseRef?.artSeed} scale={open.franchiseRef?.artScale ?? (open.franchiseRef?.artSeed ? 'high' : posterScale(open.budget))} width={120} tier={open.tag === 'flagship' || open.franchiseRef?.classicId ? 'masterpiece' : 'standard'} classicId={open.franchiseRef?.classicId} installment={open.franchiseRef?.artSeed ? open.franchiseRef.number - 1 : 0} />
+            <ContractPoster contract={open} title={open.title ?? contractGenre(open)} width={190} showTitle={!open.locked} />
             <div className="stack">
               {open.sequelOf && <p className="sequel-badge">Sequel to “{open.sequelOf.franchise}”: built-in fans, tougher critics.</p>}
               {open.pitch && !open.locked && (

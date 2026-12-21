@@ -43,7 +43,7 @@ export function ProductionScreen() {
           if (confirm('Abandon this film? The contract is lost.')) { setBrief(false); update(abandonFilm); }
         }}>Abandon film</button>
       )}>
-      <div className="brief-poster"><FilmPoster film={film} width={130} /></div>
+      <div className="brief-poster"><FilmPoster film={film} width={260} /></div>
       <ContractDetails c={film.contract} />
     </Sheet>
   );
@@ -75,7 +75,7 @@ export function ProductionScreen() {
         }))}
         active={shown}
         layout={nleLayout}
-        title={<><span className="bar-poster"><FilmPoster film={film} width={20} /></span>{film.title} <span className="dim">· {genreName(film.contract.genre)} for {film.contract.studio.name}{reviewing ? ` · reviewing ${shownLabel}` : ''}</span></>}
+        title={<><button className="bar-poster" aria-label="See the poster" onClick={() => setBrief(true)}><FilmPoster film={film} width={80} /></button><span className="bar-title">{film.title} <span className="dim">· {genreName(film.contract.genre)} for {film.contract.studio.name}{reviewing ? ` · reviewing ${shownLabel}` : ''}</span></span></>}
         status={<>
           {outlook && <OutlookPill f={outlook} />}
           <span className={`hud-pill ${left < 0 ? 'bad' : ''}`} title="Budget left"><Coins size={16} /> {money(left)}</span>

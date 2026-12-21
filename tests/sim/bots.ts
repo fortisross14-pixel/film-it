@@ -11,14 +11,17 @@ import {
 } from '../../src/engine/script';
 import { actorFit, budgetLeft, castActor, drawCards, finishCasting, redrawFee, rolePay } from '../../src/engine/casting';
 import { chooseVersion, doWeek, predictMeters, setFit, weeksLeft, wrapShooting } from '../../src/engine/shooting';
-import { autoPolish, finishPost, postSummary, setMusic } from '../../src/engine/post';
+import { finishPost, postSummary } from '../../src/engine/post';
+import { autoPost, directFx, directMusic, hireCrew, openPost } from '../../src/engine/postwork';
+import { crewFee, fxCeiling, hireableCrews, musicCeiling, studioCrew } from '../../src/engine/postCrews';
+import { FX_APPROACHES, MUSIC_STYLES } from '../../src/engine/data/postCrew';
 import { POSTER_FONTS, POSTER_STYLES, editPoster, posterOf, regenerateFee, regeneratePoster } from '../../src/engine/marketing';
 import { deliverFilm, runPremiere } from '../../src/engine/premiere';
 import { directorById } from '../../src/engine/data/directors';
 import { genreCloseness } from '../../src/engine/data/genres';
 import { SETS } from '../../src/engine/data/sets';
 import { TOPICS } from '../../src/engine/data/topics';
-import { UPGRADES, gear } from '../../src/engine/data/upgrades';
+import { UPGRADES } from '../../src/engine/data/upgrades';
 import { FAMOUS, generateStar } from '../../src/engine/data/actors';
 import { assignPortraits } from '../../src/engine/portraits';
 import { createRng } from '../../src/engine/rng';
@@ -194,18 +197,19 @@ export function shoot(p: Profile, bot: Bot): Profile {
 export function post(p: Profile, bot: Bot): Profile {
   let f = p.activeFilm!;
   const level = p.directors[f.directorId]?.level ?? 1;
-  if (bot === 'average') {
-    f = ok(setMusic(f, 'library'), 'music').film;
-    const leftAfter = f.contract.budget - spent(f) - postSummary(f, level).musicCost;
-    if (leftAfter > 0) f = autoPolish(f, leftAfter * 0.25, level);
-  }
+  const left = () => f.contract.budget - spent(f);
+  if (bot === 'average') f = autoPost(f, left() * 0.45, 3);
   if (bot === 'careful') {
-    const left = f.contract.budget - spent(f);
-    const music = gear(f.upgrades).music;
-    const best = music.includes('star') && left > f.contract.budget * 0.4 ? 'star' : music.includes('composer') && left > f.contract.budget * 0.25 ? 'composer' : 'library';
-    f = ok(setMusic(f, best), 'music').film;
-    const leftAfter = f.contract.budget - spent(f) - postSummary(f, level).musicCost;
-    if (leftAfter > 0) f = autoPolish(f, leftAfter * 0.6, level);
+    f = openPost(f);
+    // The direction that suits the film and the crew best; a better crew when there is money.
+    for (const kind of ['composer', 'house'] as const) {
+      const cur = studioCrew(f, kind).quality;
+      const better = hireableCrews(f, kind).filter((c) => crewFee(f, kind, c) < left() * 0.12 && c.quality > cur + 8)[0];
+      if (better) f = ok(hireCrew(f, kind, better.id), 'hire').film;
+    }
+    f = ok(directMusic(f, [...MUSIC_STYLES].sort((a, b) => musicCeiling(f, b.id) - musicCeiling(f, a.id))[0].id), 'music').film;
+    f = ok(directFx(f, [...FX_APPROACHES].sort((a, b) => fxCeiling(f, b.id) - fxCeiling(f, a.id))[0].id), 'fx').film;
+    f = autoPost(f, left() * 0.7, Math.min(5, Math.max(1, weeksLeft(f))));
     // Poster: suitable style, fitting font, stars billed big, superstar faces.
     for (let i = 0; i < 2; i++) {
       const style = POSTER_STYLES.find((s) => s.id === posterOf(f).style)!;

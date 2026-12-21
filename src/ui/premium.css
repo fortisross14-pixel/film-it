@@ -134,6 +134,10 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 @keyframes glow { 50% { opacity: 0.55; } }
 /* Keep the marquee title and poster absolutely placed over the artwork (styles.css); only lift them above the glow. */
 .carpet-art .steps-poster, .carpet-art .marquee-title { z-index: 2; }
+/* The poster is the star of the carpet. */
+.carpet-art .steps-poster { width: 50%; top: 42%; }
+.carpet-col { flex: 1.5 1 20rem; }
+.carpet-art { max-width: 520px; margin: 0 auto; }
 
 /* The grade: a rubber stamp slammed onto the results (large tier). */
 .results-col.slammed { animation: slam-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.55s both; }
@@ -357,9 +361,22 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .franchise-card .poster { flex: none; }
 .franchise-films { margin: 4px 0 0; padding-left: 18px; }
 /* The film's poster during production: top bar thumbnail, side panels, brief. */
-.bar-poster { display: inline-flex; vertical-align: middle; margin-right: 8px; }
-.bar-poster .poster { border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.nle .nle-title .bar-poster { flex: none; padding: 0; min-height: 0; border: 0; background: none; display: inline-flex; cursor: zoom-in; }
+.bar-poster .poster { width: 38px; height: 57px; border-radius: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.nle .nle-top { height: 64px; }
+.nle .nle-title { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.bar-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .side-poster, .brief-poster { display: flex; justify-content: center; margin: 2px 0 10px; }
+.side-poster .poster { width: clamp(130px, 62%, 180px); height: auto; }
+.nle-monitor .nle-screen { container-type: inline-size; }
+.screen-poster { position: absolute; left: 10px; top: 10px; z-index: 2; pointer-events: none; }
+.screen-poster .poster { width: clamp(76px, 22cqw, 170px); height: auto; border-radius: 4px; border: 2px solid #6b5230; box-shadow: 0 6px 18px rgba(0,0,0,.8); }
+@container (max-width: 360px) { .screen-poster { display: none; } }
+@media (max-width: 900px) {
+  .nle .nle-top { height: auto; }
+  .nle .nle-title { order: 4; grid-column: 1 / -1; justify-content: flex-start; padding-top: 4px; }
+}
+@media (max-width: 600px) { .bar-poster .poster { width: 30px; height: 45px; } }
 .side-poster .poster, .brief-poster .poster { border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
 
 /* Actor card numbers: light chips with dark ink everywhere (dark sheets set a light text colour). */
@@ -426,3 +443,7 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 @media (max-width: 760px) { .universe-slots { grid-template-columns: 1fr; } }
 .universe-slots .slot.bare { background: rgba(26, 20, 17, 0.62); border: 1px dashed rgba(240, 223, 176, 0.45); }
 .universe-slots .slot.bare .slot-title, .universe-slots .slot.bare .muted, .universe-slots .slot.bare .link { color: #f0dfb0; }
+@media (min-width: 601px) and (max-width: 900px) {
+  .bar-poster .poster { width: 64px; height: 96px; }
+  .nle .bar-title { font-size: 1.15rem; }
+}

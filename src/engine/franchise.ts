@@ -13,7 +13,7 @@ import type { Actor, Contract, Film, Franchise, FranchiseRef, Grade, PosterScale
 import type { Rng } from './rng';
 import { TUNING } from './tuning';
 import { generateContract } from './contracts';
-import { effectiveBoxOfficeTarget } from './marketing';
+import { effectiveBoxOfficeTarget, posterKey } from './marketing';
 import { chosenTake } from './shooting';
 import { participants } from './script';
 
@@ -93,7 +93,7 @@ export const posterScale = (budget: number): PosterScale =>
 export function franchiseOf(film: Film): FranchiseRef | undefined {
   if (film.franchise?.id) return film.franchise as FranchiseRef;
   if (!isMasterpiece(film)) return undefined;
-  return { id: `fr:${film.id}`, name: film.franchise?.name ?? film.title, number: film.franchise?.number ?? 1, artSeed: `${film.id}|${film.poster?.seed ?? ''}`, artScale: posterScale(film.contract.budget) };
+  return { id: `fr:${film.id}`, name: film.franchise?.name ?? film.title, number: film.franchise?.number ?? 1, artSeed: posterKey(film), artScale: posterScale(film.contract.budget) };
 }
 
 /** Add a delivered film to the studio's lasting franchises (creating one for a classic or a masterpiece). */

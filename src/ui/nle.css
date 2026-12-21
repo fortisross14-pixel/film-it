@@ -353,3 +353,26 @@
 /* Reviewing a locked phase: settings are shown, not changeable (tabs still switch). */
 .nle .look-only .nle-panel-body :is(button, select, input) { pointer-events: none; opacity: 0.6; }
 .nle .look-only .nle-panel-body :is(button, select).on, .nle .look-only .nle-panel-body .selected { opacity: 1; }
+
+/* ---------- Post desk: the weekly plan ---------- */
+.nle .pd-dept { display: grid; gap: 8px; padding: 10px; border-left: 3px solid var(--clip-music); }
+.nle .pd-dept.d-fx { border-left-color: var(--clip-fx); } .nle .pd-dept.d-sound { border-left-color: var(--clip-sfx); }
+.nle .pd-dept.is-off { opacity: 0.75; }
+.nle .pd-dept h3 { margin: 0; font-size: 14px; }
+.pd-progress { display: grid; grid-template-columns: 82px 1fr 26px; align-items: center; gap: 8px; font-size: 12px; }
+.pd-progress .bar { position: relative; overflow: visible; }
+.pd-progress .bar i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #f0c75a; }
+.pd-progress strong { text-align: right; }
+.nle .pd-dept .seg button { display: grid; place-content: center; text-align: center; line-height: 1.2; min-height: 44px; }
+.nle .pd-dept .seg small { font-size: 11px; opacity: 0.85; text-transform: none; }
+.pd-focus { display: grid; gap: 4px; }
+.pd-focus select { width: 100%; min-height: 40px; }
+.nle .pd-forecast { display: flex; justify-content: space-between; gap: 8px; padding: 10px; }
+.pd-scene-row { display: grid; grid-template-columns: 84px 1fr 26px auto; align-items: center; gap: 8px; font-size: 12px; }
+.nle .pd-scene-row button { min-height: 36px; padding: 0 8px; font-size: 12px; }
+.nle .pd-scene-row button.on { background: var(--clip-fx); }
+.nle .warn { color: #f0c75a; }
+.nle .action-bar .export-btn { min-height: 52px; white-space: nowrap; }
+@media (max-width: 900px) { .nle-panel.post-desk { order: 2; } .nle-panel.nle-timeline { order: 2; } }
+@media (min-width: 901px) { .nle-body.with-bin:has(.post-desk) { grid-template-areas: "props monitor side" "bin timeline side" "status status status"; } }
+@media (max-width: 600px) { .nle .action-bar:has(.export-btn) { flex-wrap: wrap; } .nle .action-bar:has(.export-btn) .primary { order: -1; flex: 1 0 100%; } .nle .action-bar:has(.export-btn) .bar-stat { min-height: 44px; flex: 1; } .nle .action-bar .export-btn { flex: 1; } .nle-body.with-bin { padding-bottom: 150px; } }

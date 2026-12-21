@@ -415,6 +415,37 @@ export interface Scene {
   sfx: PolishTier;
 }
 
+// ---------- Post-production work (weeks of music, effects and sound) ----------
+
+export type MusicStyle = 'orchestral' | 'electronic' | 'intimate' | 'jazz' | 'ambient' | 'songs';
+export type FxApproach = 'practical' | 'digital' | 'invisible' | 'stylised';
+export type Dept = 'music' | 'fx' | 'sound';
+export type Effort = 'off' | 'steady' | 'rush';
+/** What the composer writes this week: the main theme (every scene) or the big moments. */
+export type MusicFocus = 'theme' | 'moments';
+/** One week's plan. Effects and sound work on one scene, or spread over all ('all'). */
+export interface PostPlan {
+  music: { effort: Effort; focus: MusicFocus };
+  fx: { effort: Effort; target: string };
+  sound: { effort: Effort; target: string };
+}
+export interface PostWork {
+  /** Hired crews (undefined = the studio's pick) and the direction you gave (undefined = their favourite). */
+  composerId?: string;
+  houseId?: string;
+  musicStyle?: MusicStyle;
+  fxApproach?: FxApproach;
+  /** How far each piece of work has come, 0–100. */
+  theme: number;
+  moments: number;
+  fx: Record<string, number>;
+  sound: Record<string, number>;
+  weeks: number;
+  event?: string;
+  eventsSeen: string[];
+  log: { week: number; text: string }[];
+}
+
 export type MusicTier = 'none' | 'library' | 'composer' | 'star';
 
 // ---------- Poster & marketing ----------
@@ -550,6 +581,8 @@ export interface Film {
   roles: Role[];
   scenes: Scene[];
   music: MusicTier;
+  /** Weekly post-production work (undefined on films edited before it existed). */
+  postwork?: PostWork;
   ledger: LedgerEntry[];
   calendar: Calendar;
   /** Casting state per role: draws made, cards on the table, rejected actor ids. */
@@ -558,6 +591,8 @@ export interface Film {
   rejected: string[];
   fillerShot: boolean;
   poster?: PosterDesign;
+  /** What picks the poster's painting and look: the contract's id, so it matches the contract card (undefined on older films). */
+  posterKey?: string;
   marketing?: MarketingState;
   /** Studio upgrades in place when the film started (undefined on older films: everything allowed). */
   upgrades?: string[];

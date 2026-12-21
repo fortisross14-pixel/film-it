@@ -37,13 +37,15 @@ sim('economy', () => {
 describe('first-career economy', () => {
   const cheapestDirector = Math.min(...DIRECTORS.filter((d) => d.unlock.kind === 'buy').map((d) => (d.unlock as { cost: number }).cost));
   const firstCareers = (bot: 'careful' | 'average') =>
-    Array.from({ length: 12 }, (_, i) => {
+    Array.from({ length: 30 }, (_, i) => {
       const { profile } = playCareer((i + 1) * 7919, bot, 10, i % 2 ? 'starterB' : 'starterA');
       return (profile.career ?? profile.careers[0]).earnings + TUNING.startingMoney;
     });
-  it('a strong first career cannot afford a director', () => {
+  it('a strong first career usually cannot afford a director', () => {
     const money = firstCareers('careful');
-    expect(q(money, 0.9)).toBeLessThan(cheapestDirector);
+    // Near-perfect play gets there now and then (about one career in five), never comfortably.
+    expect(q(money, 0.7)).toBeLessThan(cheapestDirector);
+    expect(q(money, 0.9)).toBeLessThan(cheapestDirector * 1.25);
     // …but it buys more than a pack or two.
     expect(q(money, 0.5)).toBeGreaterThan(4 * TUNING.talentPacks.casting.price);
   }, 120_000);

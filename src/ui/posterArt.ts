@@ -26,8 +26,8 @@ for (const [path, url] of Object.entries(glob).sort(([a], [b]) => a.localeCompar
 export function posterArt(genre: GenreId, seed: number, tier: PosterTier = 'standard', classicId?: string, scale: PosterScale = 'high'): string | undefined {
   if (tier === 'plain') return undefined;
   if (classicId && classics[classicId]) return classics[classicId];
-  // Masterpieces always get the big painted set; others their production size's set, if there is one.
-  const small = tier !== 'masterpiece' && scale !== 'high' ? scaled[scale][genre] : undefined;
+  // The painting never changes with success: a masterpiece keeps its own and gains the gold frame.
+  const small = scale !== 'high' ? scaled[scale][genre] : undefined;
   const list = small?.length ? small : painted[genre];
   return list?.length ? list[seed % list.length] : undefined;
 }

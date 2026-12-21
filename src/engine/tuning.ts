@@ -3,6 +3,7 @@
 
 import type { Archetype, DeliveryStrictness, ExpectationWeights, GenreId, Grade, Rarity, TalentPackId } from './types';
 
+export interface PostFx { theme?: number; moments?: number; fx?: number; sound?: number; cost?: number; weeks?: number; buzz?: number; critics?: number }
 export interface EventFx { cost?: number; weeks?: number; money?: number; bond?: number; fatigue?: number; buzz?: number; critics?: number }
 
 export const TUNING = {
@@ -545,6 +546,82 @@ export const TUNING = {
     editorBoost: 0.5,
     /** Cutting a scene returns its minutes to filler; keep at least this many. */
     minScenesAfterCut: 2,
+  },
+  /** Post-production week by week: music, effects and sound move toward what each crew can do. */
+  postwork: {
+    /** The studio's crews by career level (upgrades still cap what is available), and hiring. */
+    studioQuality: [40, 45, 50, 55, 60, 65, 70, 75, 80, 84],
+    studioJitter: 8,
+    hireReach: 22,
+    hireShown: 6,
+    composerFee: 0.03,
+    houseFee: 0.035,
+    workedDiscount: 0.25,
+    /** Crew quality below these needs no upgrade / the first one; above, the second. */
+    tierAt: [56, 80],
+    /** How good the work can get: quality, direction suits the film, direction suits the crew. */
+    ceiling: { base: 1, quality: 0.6, fit: 0.2, affinity: 0.14 },
+    affinity: { first: 100, second: 80, other: 50, weak: 15 },
+    /** In-house sound team's ceiling by studio gear. */
+    soundCeiling: { basic: 50, pro: 72, premium: 90 },
+    /** Share of the gap to the ceiling closed in a week. */
+    rate: { steady: 0.42, rush: 0.62 },
+    /** Spreading work over all scenes: total effort shared out. */
+    spreadTotal: 1.7,
+    rushCost: 2,
+    rushTroubleChance: 0.2,
+    troubleMult: 0.4,
+    inspiredChance: 0.12,
+    inspiredMult: 1.5,
+    swing: 0.2,
+    /** $K a steady week at the reference budget, by crew tier (scales with the film's budget). */
+    weekCost: { music: { library: 130, composer: 300, star: 620 }, fx: { basic: 260, pro: 500, premium: 880 }, sound: { basic: 110, pro: 190, premium: 320 } },
+    /** Scene points at 100. */
+    points: { theme: 6.5, moments: 9, vfx: 14, sfx: 11 },
+    /** Big moments count this much on thrill and scary scenes (1 on emotional ones). */
+    tenseShare: 0.5,
+    approach: {
+      practical: { rate: 0.9, points: 1, over: 0.4, swing: 1 },
+      digital: { rate: 1.15, points: 1, over: 1.3, swing: 1 },
+      invisible: { rate: 1, points: 0.8, over: 0, swing: 1 },
+      stylised: { rate: 1, points: 1.05, over: 0.8, swing: 2.2 },
+    },
+    /** VFX points a finished effect counts for overproduction. */
+    overAt100: 13,
+    /** New direction or crew mid-way: this much of the work survives. */
+    keepOnChange: 0.6,
+    musicFit: {
+      orchestral: { action: 90, drama: 65, romance: 65, comedy: 35, thriller: 60, horror: 50, scifi: 80, fantasy: 100 },
+      electronic: { action: 80, drama: 25, romance: 35, comedy: 45, thriller: 90, horror: 65, scifi: 100, fantasy: 30 },
+      intimate: { action: 20, drama: 100, romance: 95, comedy: 50, thriller: 45, horror: 40, scifi: 45, fantasy: 50 },
+      jazz: { action: 45, drama: 55, romance: 70, comedy: 100, thriller: 60, horror: 15, scifi: 20, fantasy: 30 },
+      ambient: { action: 40, drama: 50, romance: 15, comedy: 10, thriller: 85, horror: 100, scifi: 80, fantasy: 45 },
+      songs: { action: 65, drama: 45, romance: 85, comedy: 90, thriller: 30, horror: 25, scifi: 35, fantasy: 35 },
+    },
+    fxFit: {
+      practical: { action: 85, drama: 65, romance: 55, comedy: 75, thriller: 80, horror: 100, scifi: 60, fantasy: 75 },
+      digital: { action: 90, drama: 20, romance: 20, comedy: 45, thriller: 50, horror: 50, scifi: 100, fantasy: 95 },
+      invisible: { action: 60, drama: 100, romance: 95, comedy: 70, thriller: 90, horror: 60, scifi: 55, fantasy: 50 },
+      stylised: { action: 65, drama: 45, romance: 60, comedy: 90, thriller: 60, horror: 80, scifi: 75, fantasy: 90 },
+    },
+    awardScore: { base: -8, per100: 32 },
+    /** Best Visual Effects judges the finished work itself: the best scenes' effects, less where the genre hardly uses them. */
+    awardFx: { base: 18, scenes: 3, weightBase: 0.4 },
+    eventChance: 0.4,
+    maxEvents: 2,
+    /** Automatic hand-over stops when a week adds less than this to the final cut. */
+    autoMinGain: 0.8,
+    /** Event effects per option: work points, cost (share of budget), weeks, buzz, critics. */
+    events: {
+      boldTheme: [{ moments: 14, critics: 1 }, { theme: 12 }],
+      renderFarm: [{ cost: 0.01 }, { fx: -10 }],
+      popStar: [{ cost: 0.015, buzz: 8 }, {}],
+      silence: [{ moments: 12, theme: -5 }, { sound: 8 }],
+      foley: [{ weeks: 1, sound: 22 }, {}],
+      leak: [{ buzz: 6, critics: -1 }, { cost: 0.005 }],
+      moreFx: [{ fx: 14, buzz: 3, critics: -2 }, { critics: 1 }],
+      orchestra: [{ cost: 0.012, theme: 14, moments: 8 }, {}],
+    } as Record<string, [PostFx, PostFx]>,
   },
   premiere: {
     /** Rating factor weights (High 3 / Medium 2 / Low 1, per the requirements table). */

@@ -518,3 +518,16 @@ Full report: `SIM=1 npx vitest run tests/progression.sim.test.ts` (writes sim-pr
 - Records (all-time #1/top 10, genre #1/top 3/top 10/top 20, awards and ratings records) add legacy points to the director; the first holder of each "ultimate achievement" (FEATS) is kept on the profile (`feats`).
 - Tuned so no first-career film charts; genre top 20 from about the third career, top 3 / #1 much later.
 - Three universe slots (title screen): each slot is its own studio and industry (IndexedDB keys `main`/`main:1`/`main:2`, localStorage `film-it:save`/`:1`/`:2`; slot 0 keeps the original keys, so older saves open as slot 0). Continue, New universe, Export, Import, Reset, Delete (double confirmation).
+
+## Post-production week by week, and one poster per film
+
+- **Posters**: the contract card, production, premiere and records all pick the painting, treatment and lettering
+  from one key (`posterKey`: the franchise's, else the contract's id; older films keep their own id). Success never
+  swaps the painting: a masterpiece gains the gold frame, only a flop falls back to the drawn poster.
+- **Post** (`engine/postwork.ts`, `engine/postCrews.ts`, `data/postCrew.ts`, `ui/components/PostDesk.tsx`,
+  numbers in `TUNING.postwork`): each week the player sets music, effects and sound to off / steady / rush and
+  picks a focus (main theme or big moments; one scene or all). Work moves toward a ceiling set by the crew's
+  quality, how the direction suits the genre and how it suits the crew. Everything is paid weekly and shares the
+  contract deadline. Two-choice events, a suggested plan, and "Leave it to the team" (also what the bots use).
+- `Film.postwork` holds the state. Films without it (edited before) are still scored with the old tier packages;
+  a film already in the edit swaps its unpaid picks for weekly work (`openPost`).

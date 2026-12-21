@@ -90,7 +90,7 @@ export function PremiereScreen() {
             </span>
           )}
           <span className="marquee-title">{film.title}</span>
-          <div className="steps-poster"><FilmPoster film={film} width={180} /></div>
+          <div className="steps-poster"><FilmPoster film={film} width={260} /></div>
         </div>
         {r && (
           <div className="arrivals">

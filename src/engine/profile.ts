@@ -96,6 +96,7 @@ export function startFilm(p: Profile, contractId: string, directorIdArg?: string
     id: makeId('film', rng),
     title: contract.title ?? `${rng.pick(FILM_TITLE_PARTS.first)} ${rng.pick(FILM_TITLE_PARTS.second)}`,
     contract: structuredClone(contract) as Contract,
+    posterKey: contract.id,
     directorId,
     directorName: p.career?.name ?? p.name,
     directorLevel: p.directors[directorId]?.level ?? 1,
