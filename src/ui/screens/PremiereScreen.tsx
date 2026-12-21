@@ -220,6 +220,8 @@ export function PremiereScreen() {
                   const news: string[] = [];
                   if (o?.genresOpened.length) news.push(`New genre${o.genresOpened.length > 1 ? 's' : ''} for every career: ${o.genresOpened.map(genreName).join(', ')}.`);
                   if (o && o.masteryTo > o.masteryFrom && masteryTier(o.masteryTo) !== masteryTier(o.masteryFrom)) news.push(`${who} is now a ${genreName(film.contract.genre)} ${masteryTier(o.masteryTo)}.`);
+                  for (const m of o?.milestones ?? []) news.push(`Record! ${m}`);
+                  if (o?.legacy) news.push(`Legacy +${o.legacy} for ${who}.`);
                   for (const t of o?.newTitles ?? []) news.push(`New title: ${titleById(t)?.name ?? t}. ${titleById(t)?.perk ?? ''}`);
                   if (film.results?.wordOfMouth) news.push(`Word of mouth! Audiences can't stop talking about "${film.title}": it keeps selling out week after week.`);
                   if (isMasterpiece(film)) news.push(film.franchise?.id

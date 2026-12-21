@@ -6,6 +6,17 @@ import type { Archetype, DeliveryStrictness, ExpectationWeights, GenreId, Grade,
 export interface EventFx { cost?: number; weeks?: number; money?: number; bond?: number; fatigue?: number; buzz?: number; critics?: number }
 
 export const TUNING = {
+  /** The universe: the industry's all-time films (per genre) and legacy points. */
+  universe: {
+    /** The industry's biggest film per genre ($K, ± jitter); each next one is `decay` × the previous. */
+    genreRecord: { action: 2_100_000, scifi: 1_900_000, fantasy: 1_700_000, comedy: 900_000, thriller: 800_000, horror: 700_000, romance: 600_000, drama: 450_000 } as Record<string, number>,
+    recordJitter: 0.15, decay: 0.62, filmsPerGenre: 6, topN: 10,
+    legacy: {
+      grade: { A: 12, B: 7, C: 3, D: 1, F: 0 } as Record<string, number>,
+      win: 4, nomination: 1, masterpiece: 20,
+      allTime: 100, topTen: 35, genreRecord: 25, careerBest: 3, ratingRecord: 25,
+    },
+  },
   /** Portrait art: the strongest skill picks the expression when at least this high, else calm. */
   portraits: { expressiveSkill: 70 },
   /** Minimum final score for each letter grade. */
@@ -565,6 +576,8 @@ export const TUNING = {
     sleeperPublicMin: 75,
     sleeperBonus: 0.08,
     /** Word of mouth: a rare surprise hit (chance per film with at least minPublic audience). */
+    /** Box office eases off above `knee` and never passes `cap` ($K): records stay records. */
+    boxOfficeCap: { knee: 1_000_000, cap: 3_000_000 },
     wordOfMouth: { chance: 0.05, minPublic: 62, audience: 9, critics: 5, legs: 0.08 },
     /**
      * Breakouts: luck at release, apart from the film's overall quality.

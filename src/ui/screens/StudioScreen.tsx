@@ -30,6 +30,7 @@ import { TopicPacksTab } from './tabs/TopicPacksTab';
 import { FilmographyTab } from './tabs/FilmographyTab';
 import { TrophyRoomTab } from './tabs/TrophyRoomTab';
 import { FranchisesTab } from './tabs/FranchisesTab';
+import { UniverseTab } from './tabs/UniverseTab';
 import { AmbitionPicker, RetrospectiveSheet } from '../components/CareerStory';
 import { takeRetro } from '../retro';
 import type { Career } from '../../engine/types';
@@ -404,11 +405,12 @@ function DirectorSheet({ d, p, onClose, onBuy }: { d: DirectorDef; p: Profile; o
 
 function HallArea() {
   const p = useProfile();
-  const [tab, setTab] = useState<'directors' | 'records' | 'films' | 'franchises' | 'trophies'>('directors');
+  const [tab, setTab] = useState<'universe' | 'directors' | 'records' | 'films' | 'franchises' | 'trophies'>('universe');
   return (
     <div className="stack">
       <h2>Hall of fame</h2>
-      <Tabs tabs={[{ id: 'directors', label: 'Directors' }, { id: 'records', label: 'Records' }, { id: 'films', label: 'Films', badge: p.filmography.length || undefined }, { id: 'franchises', label: 'Franchises', badge: p.franchises?.length || undefined }, { id: 'trophies', label: 'Trophies' }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ id: 'universe', label: 'Universe' }, { id: 'directors', label: 'My directors' }, { id: 'records', label: 'Records' }, { id: 'films', label: 'Films', badge: p.filmography.length || undefined }, { id: 'franchises', label: 'Franchises', badge: p.franchises?.length || undefined }, { id: 'trophies', label: 'Trophies' }]} value={tab} onChange={setTab} />
+      {tab === 'universe' && <UniverseTab />}
       {tab === 'directors' && <Leaderboard />}
       {tab === 'records' && <Records />}
       {tab === 'films' && <FilmographyTab />}

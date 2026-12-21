@@ -408,3 +408,8 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .awards-night .chip.odds-out { background: transparent; color: #a89f92; padding-left: 0; }
 .awards-night .chip.win { background: var(--gold, #c9a227); color: #1a1411; }
 .breakout { margin: 6px 0 0; font-size: .9rem; }
+.universe .lb-row.ours { background: rgba(201, 162, 39, 0.14); box-shadow: inset 3px 0 0 var(--gold, #c9a227); }
+.universe .lb-row.ours strong { color: inherit; }
+.universe-filters { gap: 12px; align-items: center; }
+.universe-filters label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.universe-filters input[type="checkbox"] { width: auto; margin: 0; }

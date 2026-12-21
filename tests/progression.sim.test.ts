@@ -70,6 +70,7 @@ sim('progression over many careers', () => {
         out.push(`originals careers ${lo + 1}-${hi}: critics p50/p90/p99 ${q(L.map((l) => l.critics), 0.5)}/${q(L.map((l) => l.critics), 0.9)}/${q(L.map((l) => l.critics), 0.99)}  audience ${q(L.map((l) => l.audience), 0.5)}/${q(L.map((l) => l.audience), 0.9)}/${q(L.map((l) => l.audience), 0.99)}  bo ${q(L.map((l) => l.boRatio), 0.5).toFixed(2)}/${q(L.map((l) => l.boRatio), 0.9).toFixed(2)}`);
       }
       out.push(`box office / target p10 ${bo[Math.floor(bo.length * 0.1)].toFixed(2)} p50 ${bo[Math.floor(bo.length * 0.5)].toFixed(2)} p90 ${bo[Math.floor(bo.length * 0.9)].toFixed(2)}`);
+      for (const [lo, hi] of [[0, 2], [2, 5], [5, CAREERS]]) { const v = byK.slice(lo, hi).flat().map((l) => l.boRatio * l.budget); out.push(`box office $K careers ${lo + 1}-${hi}: p50 ${Math.round(q(v, 0.5))} p90 ${Math.round(q(v, 0.9))} p99 ${Math.round(q(v, 0.99))} max ${Math.round(Math.max(...v))}`); }
       const all = byK.flat();
       const fk = Object.keys(all[0].factors);
       out.push('factor → avg, correlation with studio score / critics / audience');

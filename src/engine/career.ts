@@ -96,6 +96,9 @@ export interface FilmOutcome {
   levelTo: number;
   genresOpened: GenreId[];
   pack?: TalentPackId;
+  /** Legacy points this film earned, and the universe records it set. */
+  legacy: number;
+  milestones: string[];
 }
 
 export const confidenceOf = (c: Career) => c.confidence ?? TUNING.confidence.start;
@@ -119,13 +122,13 @@ export function confidenceChange(film: Film, perks: string[] = []): { text: stri
 }
 
 /** Called when a film is delivered: move the career up or down the ladder and its confidence; end it if nobody will hire the director. */
-export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Date.now()): { profile: Profile; outcome: FilmOutcome } {
+export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Date.now(), legacy: { points: number; milestones: string[] } = { points: 0, milestones: [] }): { profile: Profile; outcome: FilmOutcome } {
   const c = p.career;
   const grade = film.grade as Grade;
   const C = TUNING.confidence;
   const none: FilmOutcome = {
     fired: false, wrapped: false, levelFrom: c?.level ?? 1, levelTo: c?.level ?? 1, genresOpened: [], confidenceFrom: C.start, confidenceTo: C.start, confidenceWhy: [],
-    newTitles: [], ambitionReached: false, masteryFrom: 0, masteryTo: 0,
+    newTitles: [], ambitionReached: false, masteryFrom: 0, masteryTo: 0, legacy: 0, milestones: [],
   };
   if (!c) return { profile: p, outcome: none };
   const why = confidenceChange(film, activePerks(c));
@@ -149,6 +152,8 @@ export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Da
     wins: c.wins + (film.results?.wins.length ?? 0),
     boxOffice: c.boxOffice + (film.results?.boxOffice ?? 0),
     packsEarned: c.packsEarned + (pack ? 1 : 0),
+    legacy: (c.legacy ?? 0) + legacy.points,
+    milestones: [...(c.milestones ?? []), ...legacy.milestones],
   };
   const story = updateStory(p, c, film);
   const storied: Career = { ...career, mastery: story.career.mastery, rep: story.career.rep, titles: story.career.titles, activeTitles: story.career.activeTitles, ambitionDone: story.career.ambitionDone };
@@ -167,6 +172,7 @@ export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Da
     outcome: {
       fired, wrapped, levelFrom: c.level, levelTo: level, genresOpened: g.opened, pack, confidenceFrom: from, confidenceTo: confidence, confidenceWhy: why, burnedStudio,
       newTitles: story.newTitles, ambitionReached: story.ambitionReached, masteryFrom: story.masteryFrom, masteryTo: story.masteryTo,
+      legacy: legacy.points, milestones: legacy.milestones,
     },
   };
 }

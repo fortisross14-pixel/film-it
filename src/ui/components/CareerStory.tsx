@@ -122,6 +122,7 @@ export function RetrospectiveSheet({ c, onClose }: { c: Career; onClose: () => v
         <Stat label="Audience" value={audienceScore(r.audience)} />
         <Stat label="Awards" value={`${r.wins} / ${r.nominations}`} />
         <Stat label="Rank" value={`#${r.rank} of ${r.of}`} />
+        <Stat label="Legacy" value={`${c.legacy ?? 0} pts`} />
       </div>
       <ul className="retro-list">
         {r.best && <li><strong>Best film:</strong> {r.best.title} ({r.best.grade}, {criticsScore(r.best.results!.criticsRating)} critics)</li>}
@@ -129,6 +130,7 @@ export function RetrospectiveSheet({ c, onClose }: { c: Career; onClose: () => v
         {r.signature && <li><strong>Signature genre:</strong> {genreName(r.signature.genre)} · {r.signature.tier}</li>}
         {r.collaborators.length > 0 && <li><strong>Favourite actors:</strong> {r.collaborators.map((x) => `${x.name} (${x.films} films)`).join(', ')}</li>}
         {r.titles.length > 0 && <li><strong>Titles:</strong> {r.titles.join(', ')}</li>}
+        {(c.milestones ?? []).map((m) => <li key={m}><strong>Record:</strong> {m}</li>)}
         {r.ambition && <li><strong>Ambition:</strong> {r.ambition.name} {r.ambition.done ? '✓ achieved' : '· not reached'}</li>}
       </ul>
     </Sheet>

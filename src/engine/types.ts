@@ -622,6 +622,10 @@ export interface Career {
   level: number;
   /** Highest level reached. */
   topLevel: number;
+  /** Legacy points: grades, awards, masterpieces and universe records (see universe.ts). */
+  legacy?: number;
+  /** Universe records this director set ("The biggest film of all time: …"). */
+  milestones?: string[];
   films: number;
   /** Money this career has earned for the studio, $K. */
   earnings: number;

@@ -13,6 +13,7 @@ import { withRng } from './profile';
 import { gradeFilm } from './grade';
 import { recordFilm, type FilmOutcome } from './career';
 import { afterDelivery, franchiseEffect, isMasterpiece } from './franchise';
+import { filmLegacy, milestonesFor } from './universe';
 import { marketingLevel, posterEffect, posterScore, releasePlan } from './marketing';
 import { directorById } from './data/directors';
 import { specialtyScale } from './director';
@@ -158,6 +159,10 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
     weekly.push(Math.round(week));
     week *= Math.min(0.95, retention);
   }
+  const raw = weekly.reduce((a, b) => a + b, 0);
+  const { knee, cap } = T.boxOfficeCap;
+  const capped = raw <= knee ? raw : knee + (cap - knee) * (1 - Math.exp(-(raw - knee) / (cap - knee)));
+  if (capped < raw) for (let i = 0; i < weekly.length; i++) weekly[i] = Math.round(weekly[i] * capped / raw);
   const boxOffice = weekly.reduce((a, b) => a + b, 0);
 
   // ---- Awards ----
@@ -179,7 +184,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
 
   return {
     buzz, publicRating, criticsRating, factors, boredom: Math.round(fillerShare * 100), overproduction: post.overproduction,
-    openingWeekend: Math.round(opening), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails, awardSeason: season,
+    openingWeekend: Math.round(opening * (raw > 0 ? capped / raw : 1)), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails, awardSeason: season,
     ...(surprise ? { wordOfMouth: true } : {}),
     ...(breakouts.length ? { breakouts } : {}),
   };
@@ -212,7 +217,9 @@ export function deliverFilm(p: Profile, now = Date.now()): PremiereResult {
     filmography: [...p.filmography, { film: { ...film, phase: 'done' }, careerId: p.career?.id, completedAt: now }],
     activeFilm: undefined,
   };
-  const { profile, outcome } = recordFilm(base, film, earned, now);
+  const ms = milestonesFor(base, film, p.career?.id);
+  const points = filmLegacy(film, isMasterpiece(film)) + ms.reduce((a, m) => a + m.legacy, 0);
+  const { profile, outcome } = recordFilm(base, film, earned, now, { points, milestones: ms.map((m) => m.text) });
   const done = withRng(profile, (rng) => afterDelivery(profile, film, rng));
   return { ok: true, profile: { ...done.value, seed: done.profile.seed }, fired: outcome.fired, outcome };
 }
