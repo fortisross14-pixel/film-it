@@ -16,7 +16,7 @@ import { afterDelivery, franchiseEffect } from './franchise';
 import { RIVAL_DIRECTORS } from './data/rivals';
 import { workingTitle } from './titles';
 import { GENRE_IDS } from './data/genres';
-import { marketingLevel, posterEffect, posterScore } from './marketing';
+import { marketingLevel, posterEffect, posterScore, releasePlan } from './marketing';
 import { directorById } from './data/directors';
 import { specialtyScale } from './director';
 import { kindById } from './data/kinds';
@@ -95,13 +95,14 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   };
   const showman = specialtyScale(directorById(film.directorId), 'crowd', 1);
   const publicRating = Math.round(clamp(curve(rate(factors, publicWeights), true) - boredom * T.boredomPublic + charming * 2 + showman * TUNING.crowd.publicBonus + noise()));
+  const rel = releasePlan(film);
   const darling = specialtyScale(directorById(film.directorId), 'festival', 1);
   const kind = kindById(film.contract.kind)?.fx ?? {};
   const perks = film.perks ?? [];
   const criticsRating = Math.round(clamp(curve(rate(factors, T.criticsWeights)) - boredom * T.boredomCritics - post.overproduction + noise()
-    + darling * TUNING.directors.festivalCritics + fx.critics + (kind.critics ?? 0) + (perks.includes('auteur') ? TUNING.titles.auteurCritics : 0) + (film.eventFx?.critics ?? 0)));
+    + darling * TUNING.directors.festivalCritics + fx.critics + (kind.critics ?? 0) + (perks.includes('auteur') ? TUNING.titles.auteurCritics : 0) + (film.eventFx?.critics ?? 0) + rel.critics));
   const festivalCut = darling * TUNING.directors.festivalThresholdCut + (perks.includes('festivalDarling') ? TUNING.titles.festivalCut : 0);
-  const festivalOdds = kind.festival ?? 1;
+  const festivalOdds = (kind.festival ?? 1) * rel.festival;
 
   // Buzz: stars, topic hype, charm.
   const topStar = Math.max(0, ...film.roles.map((r) => r.actor?.starPower ?? 0));
@@ -115,8 +116,8 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   const c = film.contract;
   const opening = c.budget * T.openingShare * T.genreMarket[c.genre] * T.ratingMarket[c.rating]
     * (T.openingBuzzBase + buzz / 100) * (T.criticsEffectBase + criticsRating * T.criticsEffectPer)
-    * pe.opening * TUNING.marketing.openingMult[level] * fx.opening * (kind.opening ?? 1);
-  let retention = T.retentionBase + publicRating * T.retentionPerPublic;
+    * pe.opening * TUNING.marketing.openingMult[level] * fx.opening * (kind.opening ?? 1) * rel.opening;
+  let retention = T.retentionBase + publicRating * T.retentionPerPublic + rel.legs;
   if (c.budget <= T.sleeperBudgetMax && publicRating >= T.sleeperPublicMin) retention += T.sleeperBonus;
   const weekly: number[] = [];
   let week = opening * 1.5;
@@ -142,7 +143,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
     awardDrivers[name] = Math.round(driver);
     if (driver < threshold) return;
     const prestige = T.awardPrestige[Math.max(1, Math.min(10, c.level ?? 10)) - 1];
-    const p = clamp(T.nominationBase + TUNING.marketing.nominationBonus[level] + (driver - threshold) * T.nominationPerPoint, 0.1, 0.95) * prestige;
+    const p = clamp(T.nominationBase + TUNING.marketing.nominationBonus[level] + rel.awards + (driver - threshold) * T.nominationPerPoint, 0.1, 0.95) * prestige;
     if (!rng.chance(p)) return;
     nominations.push(name);
     const rivals = rng.shuffle(season).slice(0, TUNING.rivals.nomineesPerCategory - 1).map((r) => ({ ...r, score: rng.int(T.rivalRange[0], T.rivalRange[1]) }));

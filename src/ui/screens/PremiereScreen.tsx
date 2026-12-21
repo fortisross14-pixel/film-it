@@ -7,7 +7,7 @@ import { Laurels, Popcorn, Tomato, Ticket, Trophy, Star, Clapper } from '../comp
 import { directorById } from '../../engine/data/directors';
 import { audienceScore, criticsScore, money } from '../../engine/format';
 import { deliverFilm, runPremiere } from '../../engine/premiere';
-import { effectiveBoxOfficeTarget } from '../../engine/marketing';
+import { effectiveBoxOfficeTarget, RELEASES, releaseId } from '../../engine/marketing';
 import { TUNING } from '../../engine/tuning';
 import type { Film, Grade, GradeComponent } from '../../engine/types';
 import { masteryTier, titleById } from '../../engine/reputation';
@@ -135,7 +135,7 @@ export function PremiereScreen() {
                   <>
                     <div className="stat-value reveal">{money(r.boxOffice)}</div>
                     <span className="kicker muted-k">Total · target {money(effectiveBoxOfficeTarget(film))}</span>
-                    <span className="small muted">Poster {r.posterScore ?? '—'} · marketing {r.marketing === 'push' ? 'big push' : r.marketing === 'cut' ? 'reduced' : 'standard'}</span>
+                    <span className="small muted">Poster {r.posterScore ?? '—'} · marketing {r.marketing === 'push' ? 'big push' : r.marketing === 'cut' ? 'reduced' : 'standard'} · {RELEASES.find((x) => x.id === releaseId(film))?.name}</span>
                   </>
                 ) : <div className="stat-value hidden">?</div>}
               </div>

@@ -4,6 +4,7 @@ import { FilmPoster, FONT_FAMILY } from './Poster';
 import { Face } from './Face';
 import { Popcorn, Ticket } from './Icons';
 import { money } from '../../engine/format';
+import { RELEASES, releaseId, releasePlan, setRelease } from '../../engine/marketing';
 import {
   POSTER_FONTS, POSTER_STYLES, editPoster, effectiveBoxOfficeTarget, marketingLevel, marketingSpend, posterOf, posterScore,
   regenerateFee, regeneratePoster, requestMarketing, type MarketingResult,
@@ -100,7 +101,7 @@ export function MarketingCard({ film, onApply }: { film: Film; onApply: (r: Mark
     <div className="card marketing">
       <h3 className="panel-title small-title"><Popcorn size={22} /> Marketing</h3>
       <p>Studio campaign: <strong>{money(marketingSpend(film))}</strong> · {LEVEL_TEXT[level].name}</p>
-      <p className="small"><Ticket size={16} /> Box office target <strong>{money(effectiveBoxOfficeTarget(film))}</strong>{level !== 'standard' && <span className="muted"> (was {money(film.contract.boxOfficeTarget)})</span>}</p>
+      <p className="small"><Ticket size={16} /> Box office target <strong>{money(effectiveBoxOfficeTarget(film))}</strong>{effectiveBoxOfficeTarget(film) !== film.contract.boxOfficeTarget && <span className="muted"> (was {money(film.contract.boxOfficeTarget)})</span>}</p>
       <p className="small muted">{LEVEL_TEXT[level].what}</p>
       <div className="row">
         {(['cut', 'standard', 'push'] as const).filter((l) => l !== level).map((l) => {
@@ -113,6 +114,41 @@ export function MarketingCard({ film, onApply }: { film: Film; onApply: (r: Mark
         })}
       </div>
       {!gear(film.upgrades).marketing.includes('push') && <p className="small muted">Pushing a film needs the Marketing department (Shop → Team).</p>}
+      <ReleasePicker film={film} onApply={onApply} />
+    </div>
+  );
+}
+
+const pct = (x: number) => `${x >= 1 ? '+' : '−'}${Math.round(Math.abs(x - 1) * 100)}%`;
+
+/** Release plan: free to change during the edit. */
+function ReleasePicker({ film, onApply }: { film: Film; onApply: (r: MarketingResult) => boolean }) {
+  const cur = releaseId(film);
+  return (
+    <div className="release stack">
+      <div className="section-label">Release plan</div>
+      <div className="release-grid">
+        {RELEASES.map((r) => {
+          const plan = releasePlan({ ...film, release: r.id });
+          const fx = [
+            plan.opening !== 1 && `Opening ${pct(plan.opening)}`,
+            plan.target !== 1 && `Target ${pct(plan.target)}`,
+            plan.critics && `Critics ${plan.critics > 0 ? '+' : ''}${plan.critics}`,
+            plan.awards > 0 && 'More award noms',
+            plan.awards < 0 && 'Fewer award noms',
+          ].filter(Boolean) as string[];
+          return (
+            <button key={r.id} title={r.what} className={`list-row pick release-row ${cur === r.id ? 'on' : ''}`} aria-pressed={cur === r.id}
+              onClick={() => cur !== r.id && onApply(setRelease(film, r.id))}>
+              <span className="list-main">
+                <strong>{r.name}</strong>
+                {cur === r.id && <span className="small muted">{r.what}</span>}
+                {fx.length > 0 && <span className="release-fx">{fx.map((t) => <span key={t} className="tag">{t}</span>)}</span>}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -592,6 +592,24 @@ export const TUNING = {
     /** Awards campaign: nomination chance bonus. */
     nominationBonus: { cut: -0.03, standard: 0, push: 0.06 },
   },
+
+  /**
+   * Release plans, picked during the edit (free). opening ×, legs (weekly retention +), studio
+   * box office target ×, critics points, festival chance ×, award nomination chance +. Plans with
+   * `fits` open bigger in those genres (fitOpening) and a little smaller elsewhere (offOpening).
+   */
+  release: {
+    fitOpening: 1.15,
+    offOpening: 0.9,
+    plans: {
+      wide: { opening: 1, legs: 0, target: 1, critics: 0, festival: 1, awards: 0 },
+      summer: { opening: 1.12, legs: -0.02, target: 1.12, critics: 0, festival: 1, awards: -0.02, fits: ['action', 'scifi', 'fantasy', 'comedy'] },
+      holiday: { opening: 1.08, legs: 0.02, target: 1.1, critics: 0, festival: 1, awards: 0, fits: ['comedy', 'romance', 'fantasy', 'drama'] },
+      awards: { opening: 0.85, legs: 0.02, target: 0.85, critics: 2, festival: 1.4, awards: 0.08 },
+      limited: { opening: 0.55, legs: 0.06, target: 0.62, critics: 1, festival: 1.3, awards: 0.02 },
+      streaming: { opening: 0.5, legs: 0, target: 0.48, critics: -1, festival: 0.5, awards: -0.1 },
+    } as Record<string, { opening: number; legs: number; target: number; critics: number; festival: number; awards: number; fits?: string[] }>,
+  },
   actorCareers: {
     /** Star power change after a film, by grade (lead billing; others × otherShare). */
     starByGrade: { A: 8, B: 5, C: 2, D: -1, F: -3 },

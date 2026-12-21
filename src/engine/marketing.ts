@@ -207,7 +207,34 @@ export function posterEffect(score: number) {
 export const marketingLevel = (film: Film): MarketingLevel => film.marketing?.level ?? 'standard';
 export const marketingSpend = (film: Film) => Math.round((film.contract.marketing ?? film.contract.budget * M().shareOfBudget) * M().spendMult[marketingLevel(film)]);
 /** The box office the studio expects, after any marketing change. */
-export const effectiveBoxOfficeTarget = (film: Film) => Math.round(film.contract.boxOfficeTarget * M().targetMult[marketingLevel(film)]);
+export const effectiveBoxOfficeTarget = (film: Film) =>
+  Math.round(film.contract.boxOfficeTarget * M().targetMult[marketingLevel(film)] * releasePlan(film).target);
+
+// ---------------- Release plan ----------------
+
+export const RELEASES: { id: string; name: string; what: string }[] = [
+  { id: 'wide', name: 'Wide release', what: 'The usual: a normal date in most cinemas.' },
+  { id: 'summer', name: 'Summer blockbuster', what: 'Huge crowds and tough competition. Best for action, sci-fi, fantasy and comedy.' },
+  { id: 'holiday', name: 'Holiday release', what: 'Families and couples. Best for comedy, romance, fantasy and drama.' },
+  { id: 'awards', name: 'Awards season', what: 'Critics and voters pay attention; smaller crowds.' },
+  { id: 'limited', name: 'Limited release', what: 'Few cinemas, lower target; word of mouth carries a good film.' },
+  { id: 'streaming', name: 'Streaming premiere', what: 'Small theatrical run, a much lower target, few awards.' },
+];
+export const releaseId = (film: Film) => film.release ?? 'wide';
+/** The plan's numbers, with the genre fit folded into the opening. */
+export function releasePlan(film: Film) {
+  const R = TUNING.release;
+  const plan = R.plans[releaseId(film)] ?? R.plans.wide;
+  const fit = plan.fits ? (plan.fits.includes(film.contract.genre) ? R.fitOpening : R.offOpening) : 1;
+  return { ...plan, opening: plan.opening * fit, fits: plan.fits };
+}
+
+/** Pick the release plan (during the edit; free). */
+export function setRelease(film: Film, id: string): MarketingResult {
+  if (film.phase !== 'post') return fail('The release is planned during editing');
+  if (!TUNING.release.plans[id]) return fail('Unknown release plan');
+  return { ok: true, film: { ...film, release: id } };
+}
 
 /** Ask the studio for more (or less) marketing. Takes a week of post. */
 export function requestMarketing(film: Film, level: MarketingLevel): MarketingResult {

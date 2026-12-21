@@ -461,6 +461,8 @@ export interface Film {
   masteryBonus?: number;
   /** Title perks active when the film started. */
   perks?: string[];
+  /** Release plan picked during the edit (see marketing.ts RELEASES); default wide. */
+  release?: string;
   /** Premiere effects of production events and the release plan: buzz and critics points. */
   eventFx?: { buzz: number; critics: number };
   phase: FilmPhase;

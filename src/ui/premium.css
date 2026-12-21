@@ -334,3 +334,9 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .event-choice { display: grid; gap: 6px; text-align: left; padding: 12px 14px; min-height: 72px; }
 .event-fx { display: flex; flex-wrap: wrap; gap: 4px; }
 .event-fx .tag { text-transform: none; letter-spacing: 0; }
+
+/* ---- Release plan ---- */
+.release-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.release-fx { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.release-fx .tag { text-transform: none; letter-spacing: 0; font-size: .72rem; }
+.release-row { padding: 6px 10px; min-height: 44px; }
