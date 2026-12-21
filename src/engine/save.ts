@@ -25,7 +25,9 @@ export interface KeyValueStore {
 }
 
 export const SAVE_KEY = 'film-it:save';
-const BACKUP_KEY = `${SAVE_KEY}:bak`;
+/** Universe slots: slot 0 keeps the original keys, so older saves are slot 0. */
+export const SLOTS = 3;
+export const slotKey = (slot = 0) => (slot ? `${SAVE_KEY}:${slot}` : SAVE_KEY);
 /** The 3 slots of older builds. */
 const LEGACY_SLOTS = 3;
 const legacyKey = (slot: number) => `directors-cut:slot:${slot}`;
@@ -258,12 +260,12 @@ export function parse(raw: string | null): LoadResult {
 }
 
 /** Load the save: primary first, then the backup if the primary is unreadable, then an old slot save. */
-export function load(store = defaultStore()): LoadResult {
-  const primary = parse(safeGet(store, SAVE_KEY));
+export function load(store = defaultStore(), key = SAVE_KEY): LoadResult {
+  const primary = parse(safeGet(store, key));
   if (primary.status === 'ok' || primary.status === 'newer') return primary;
-  const backup = parse(safeGet(store, BACKUP_KEY));
+  const backup = parse(safeGet(store, `${key}:bak`));
   if (backup.status === 'ok') return { ...backup, status: 'fromBackup', message: `${primary.message} Loaded the previous save instead.` };
-  if (primary.status !== 'empty') return primary;
+  if (primary.status !== 'empty' || key !== SAVE_KEY) return primary;
   return loadLegacy(store);
 }
 
@@ -285,8 +287,8 @@ export type SaveResult = { ok: true } | { ok: false; reason: string };
 const isQuota = (e: unknown) => e instanceof Error && /quota|exceeded/i.test(e.name + e.message);
 
 /** Space that can be given up for the main save: the backup and the old slot saves. */
-function freeSpace(store: KeyValueStore) {
-  safeRemove(store, BACKUP_KEY);
+function freeSpace(store: KeyValueStore, key = SAVE_KEY) {
+  safeRemove(store, `${key}:bak`);
   for (let slot = 0; slot < LEGACY_SLOTS; slot++) {
     safeRemove(store, legacyKey(slot));
     safeRemove(store, `${legacyKey(slot)}:bak`);
@@ -299,7 +301,7 @@ function freeSpace(store: KeyValueStore) {
  * main save does not fit, the backup and old slot saves are cleared and it is tried again.
  * Never throws.
  */
-export function saveProfile(p: Profile, store = defaultStore()): SaveResult {
+export function saveProfile(p: Profile, store = defaultStore(), key = SAVE_KEY): SaveResult {
   if (!store) return { ok: false, reason: 'Saving is not available in this browser.' };
   let json: string;
   try {
@@ -307,14 +309,14 @@ export function saveProfile(p: Profile, store = defaultStore()): SaveResult {
   } catch {
     return { ok: false, reason: 'The game could not save.' };
   }
-  const prev = safeGet(store, SAVE_KEY);
+  const prev = safeGet(store, key);
   try {
-    store.setItem(SAVE_KEY, json);
+    store.setItem(key, json);
   } catch (e) {
     if (!isQuota(e)) return { ok: false, reason: 'The game could not save.' };
-    freeSpace(store);
+    freeSpace(store, key);
     try {
-      store.setItem(SAVE_KEY, json);
+      store.setItem(key, json);
     } catch {
       return { ok: false, reason: 'Browser storage is full: the game could not save.' };
     }
@@ -322,7 +324,7 @@ export function saveProfile(p: Profile, store = defaultStore()): SaveResult {
   }
   if (prev && prev !== json && parse(prev).status === 'ok') {
     try {
-      store.setItem(BACKUP_KEY, prev);
+      store.setItem(`${key}:bak`, prev);
     } catch {
       // No room for a backup: keep the older one if any. The main save is safe.
     }
@@ -331,9 +333,9 @@ export function saveProfile(p: Profile, store = defaultStore()): SaveResult {
 }
 
 /** Erase all progress (the old slot saves too). */
-export function eraseSave(store = defaultStore()): void {
-  safeRemove(store, SAVE_KEY);
-  if (store) freeSpace(store);
+export function eraseSave(store = defaultStore(), key = SAVE_KEY): void {
+  safeRemove(store, key);
+  if (store) freeSpace(store, key);
 }
 
 /** The text of a save file to download ("Export"). */

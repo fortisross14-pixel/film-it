@@ -517,3 +517,4 @@ Full report: `SIM=1 npx vitest run tests/progression.sim.test.ts` (writes sim-pr
 - `src/engine/universe.ts`: each universe has a fixed fictional industry (20 films per genre, seeded by the universe's creation time). Your films and directors are ranked against it by box office, awards, critics, audience, films and legacy.
 - Records (all-time #1/top 10, genre #1/top 3/top 10/top 20, awards and ratings records) add legacy points to the director; the first holder of each "ultimate achievement" (FEATS) is kept on the profile (`feats`).
 - Tuned so no first-career film charts; genre top 20 from about the third career, top 3 / #1 much later.
+- Three universe slots (title screen): each slot is its own studio and industry (IndexedDB keys `main`/`main:1`/`main:2`, localStorage `film-it:save`/`:1`/`:2`; slot 0 keeps the original keys, so older saves open as slot 0). Continue, New universe, Export, Import, Reset, Delete (double confirmation).

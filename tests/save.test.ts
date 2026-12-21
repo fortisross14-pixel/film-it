@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { newProfile } from '../src/engine/profile';
-import { SAVE_KEY, compactFilm, exportSave, importSave, load, saveProfile, serialize, validateProfile, type KeyValueStore } from '../src/engine/save';
+import { SAVE_KEY, slotKey, compactFilm, exportSave, importSave, load, saveProfile, serialize, validateProfile, type KeyValueStore } from '../src/engine/save';
 import { SaveManager } from '../src/ui/persist';
 import type { Film, Profile } from '../src/engine/types';
 import { premiereProfile } from './helpers';
@@ -204,5 +204,24 @@ describe('IndexedDB store (SaveManager)', () => {
     expect((await m.flush()).kind).toBe('saved');
     const r = await new SaveManager({ idb, local: null, channel: false }).load();
     expect(r.profile!.money).toBe(3);
+  });
+});
+
+describe('universe slots', () => {
+  it('each slot saves and loads on its own; deleting one leaves the others', async () => {
+    const idb = new IDBFactory();
+    const local = memoryStore();
+    const a = new SaveManager({ idb, local, channel: false, slot: 0 });
+    const b = new SaveManager({ idb, local, channel: false, slot: 1 });
+    const c = new SaveManager({ idb, local, channel: false, slot: 2 });
+    expect((await a.save({ ...newProfile('A', 1), name: 'First' })).kind).toBe('saved');
+    expect((await b.save({ ...newProfile('B', 2), name: 'Second' })).kind).toBe('saved');
+    expect((await c.load()).status).toBe('empty');
+    expect((await new SaveManager({ idb, local, channel: false, slot: 0 }).load()).profile!.name).toBe('First');
+    expect((await new SaveManager({ idb, local, channel: false, slot: 1 }).load()).profile!.name).toBe('Second');
+    expect(local.getItem(slotKey(1))).toBeTruthy();
+    await a.erase();
+    expect((await new SaveManager({ idb, local, channel: false, slot: 0 }).load()).status).toBe('empty');
+    expect((await new SaveManager({ idb, local, channel: false, slot: 1 }).load()).profile!.name).toBe('Second');
   });
 });

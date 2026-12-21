@@ -8,12 +8,10 @@
 // game can keep the progress in memory and offer Retry / Export.
 
 import type { Profile } from '../engine/types';
-import { eraseSave, exportSave, load, parse, saveProfile, serialize, type KeyValueStore, type LoadResult } from '../engine/save';
+import { eraseSave, exportSave, load, parse, saveProfile, serialize, slotKey, SLOTS, type KeyValueStore, type LoadResult } from '../engine/save';
 
 const DB_NAME = 'film-it';
 const STORE = 'saves';
-const MAIN = 'main';
-const BACKUP = 'backup';
 
 interface SaveRecord { json: string; rev: number; savedAt: number }
 
@@ -23,6 +21,8 @@ export interface PersistOptions {
   idb?: IDBFactory | null;
   local?: KeyValueStore | null;
   channel?: boolean;
+  /** Universe slot (0–2). Slot 0 uses the original keys. */
+  slot?: number;
 }
 
 function defaultIdb(): IDBFactory | null {
@@ -64,15 +64,23 @@ export class SaveManager {
   private running?: Promise<SaveStatus>;
   private chan?: BroadcastChannel;
   private readonly tab = Math.random().toString(36).slice(2);
+  readonly slot: number;
+  private readonly MAIN: string;
+  private readonly BACKUP: string;
+  private readonly key: string;
   status: SaveStatus = { kind: 'idle' };
   onStatus?: (s: SaveStatus) => void;
 
   constructor(o: PersistOptions = {}) {
     this.idb = o.idb === undefined ? defaultIdb() : o.idb;
     this.local = o.local === undefined ? defaultLocal() : o.local;
+    this.slot = o.slot ?? 0;
+    this.MAIN = this.slot ? `main:${this.slot}` : 'main';
+    this.BACKUP = this.slot ? `backup:${this.slot}` : 'backup';
+    this.key = slotKey(this.slot);
     if (o.channel !== false && typeof BroadcastChannel !== 'undefined') {
       try {
-        this.chan = new BroadcastChannel('film-it-saves');
+        this.chan = new BroadcastChannel(`film-it-saves${this.slot ? `:${this.slot}` : ''}`);
         this.chan.onmessage = (e) => {
           const m = e.data as { tab: string; rev: number };
           if (m?.tab !== this.tab && m.rev > this.rev) this.set({ kind: 'conflict' });
@@ -114,14 +122,14 @@ export class SaveManager {
   async load(): Promise<LoadResult & { source?: 'idb' | 'local' }> {
     let local: LoadResult;
     try {
-      local = load(this.local ?? undefined);
+      local = load(this.local ?? undefined, this.key);
     } catch {
       local = { status: 'corrupt', message: 'Browser storage could not be read.' };
     }
-    const main = await this.idbGet(MAIN);
+    const main = await this.idbGet(this.MAIN);
     let fromIdb = parse(main?.json ?? null);
     if (fromIdb.status !== 'ok' && fromIdb.status !== 'newer') {
-      const backup = parse((await this.idbGet(BACKUP))?.json ?? null);
+      const backup = parse((await this.idbGet(this.BACKUP))?.json ?? null);
       if (backup.status === 'ok') fromIdb = { ...backup, status: 'fromBackup', message: 'The last save was damaged. Loaded the one before it.' };
     }
     if (fromIdb.status === 'newer' || local.status === 'newer') return fromIdb.status === 'newer' ? fromIdb : local;
@@ -137,7 +145,7 @@ export class SaveManager {
       if (db) {
         const r = await this.write(local.profile!, this.rev, true);
         if (r.kind === 'error') return { ...local, source: 'local' };
-        const check = parse((await this.idbGet(MAIN))?.json ?? null);
+        const check = parse((await this.idbGet(this.MAIN))?.json ?? null);
         if (check.status !== 'ok') return { ...local, source: 'local' };
       }
       return { ...local, source: 'local' };
@@ -196,7 +204,7 @@ export class SaveManager {
           const tx = db.transaction(STORE, 'readwrite');
           const st = tx.objectStore(STORE);
           let result: 'ok' | 'conflict' = 'ok';
-          const g = st.get(MAIN);
+          const g = st.get(this.MAIN);
           g.onsuccess = () => {
             const prev = g.result as SaveRecord | undefined;
             if (!force && prev && prev.rev > this.rev) {
@@ -204,8 +212,8 @@ export class SaveManager {
               tx.abort();
               return;
             }
-            if (prev && prev.json !== json) st.put(prev, BACKUP);
-            st.put({ json, rev, savedAt: Date.now() } satisfies SaveRecord, MAIN);
+            if (prev && prev.json !== json) st.put(prev, this.BACKUP);
+            st.put({ json, rev, savedAt: Date.now() } satisfies SaveRecord, this.MAIN);
           };
           tx.oncomplete = () => res(result);
           tx.onabort = () => (result === 'conflict' ? res('conflict') : rej(tx.error));
@@ -220,7 +228,7 @@ export class SaveManager {
     // The localStorage copy: required when there is no IndexedDB, best effort otherwise.
     let localOk = false;
     if (this.local) {
-      const r = saveProfile(stamped, this.local);
+      const r = saveProfile(stamped, this.local, this.key);
       localOk = r.ok;
       if (!r.ok && !idbOk) error = r.reason;
     } else if (!db) {
@@ -242,13 +250,14 @@ export class SaveManager {
     if (db) {
       try {
         const tx = db.transaction(STORE, 'readwrite');
-        tx.objectStore(STORE).clear();
+        tx.objectStore(STORE).delete(this.MAIN);
+        tx.objectStore(STORE).delete(this.BACKUP);
         await new Promise<void>((res) => { tx.oncomplete = () => res(); tx.onerror = () => res(); });
       } catch {
         /* nothing stored */
       }
     }
-    eraseSave(this.local ?? undefined);
+    eraseSave(this.local ?? undefined, this.key);
     this.rev = 0;
     this.status = { kind: 'idle' };
   }
@@ -260,9 +269,19 @@ export class SaveManager {
   }
 }
 
-let shared: SaveManager | undefined;
-/** The app's save manager (one per tab). */
-export const saves = () => (shared ??= new SaveManager());
+const managers = new Map<number, SaveManager>();
+let active = 0;
+/** The save manager of a universe slot (one per slot per tab). */
+export const slotSaves = (slot: number) => {
+  let m = managers.get(slot);
+  if (!m) managers.set(slot, (m = new SaveManager({ slot })));
+  return m;
+};
+/** The save manager of the universe being played. */
+export const saves = () => slotSaves(active);
+/** Switch the universe being played (from the title screen). */
+export function selectSlot(slot: number) { active = Math.max(0, Math.min(SLOTS - 1, slot)); }
+export const activeSlot = () => active;
 
 /** Download the studio as a JSON file. */
 export function downloadSave(p: Profile) {

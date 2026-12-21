@@ -40,7 +40,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', onHide);
   }, []);
 
-  const open = useCallback((p: Profile) => setProfile(p), []);
+  const open = useCallback((p: Profile) => {
+    // The universe being opened may be another slot: listen to its save status.
+    saves().onStatus = setSaveStatus;
+    setSaveStatus(saves().status);
+    setProfile(p);
+  }, []);
   const close = useCallback(() => setProfile(null), []);
   const quit = useCallback(async () => {
     if (latest.current) await saves().save(latest.current);

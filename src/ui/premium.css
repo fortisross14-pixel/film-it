@@ -420,3 +420,9 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .feat strong { display: block; font-size: .9rem; }
 .feat .small { display: block; }
 .feat-mark { color: var(--gold, #c9a227); font-size: 1.1rem; line-height: 1.2; }
+.universe-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; width: min(1000px, 100%); }
+.universe-slots .slot { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.universe-slots .slot-links { gap: 10px; justify-content: center; flex-wrap: wrap; }
+@media (max-width: 760px) { .universe-slots { grid-template-columns: 1fr; } }
+.universe-slots .slot.bare { background: rgba(26, 20, 17, 0.62); border: 1px dashed rgba(240, 223, 176, 0.45); }
+.universe-slots .slot.bare .slot-title, .universe-slots .slot.bare .muted, .universe-slots .slot.bare .link { color: #f0dfb0; }
