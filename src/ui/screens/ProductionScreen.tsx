@@ -6,6 +6,7 @@ import { Sheet } from '../components/ui';
 import { EditorFrame } from '../components/Nle';
 import { ReviewCtx } from '../review';
 import { ContractDetails } from '../components/ContractCard';
+import { OutlookPill, useForecast } from '../components/Outlook';
 import { money } from '../../engine/format';
 import { spent } from '../../engine/script';
 import { abandonFilm } from '../../engine/profile';
@@ -33,6 +34,7 @@ export function ProductionScreen() {
   const [view, setView] = useState<FilmPhase | undefined>();
   const phaseIdx = PHASES.findIndex((x) => x.id === film.phase);
   const left = film.contract.budget - spent(film);
+  const outlook = useForecast(p, film);
   const briefSheet = brief && (
     <Sheet title={film.title} kicker="The brief" onClose={() => setBrief(false)}
       footer={!film.results && (
@@ -72,7 +74,10 @@ export function ProductionScreen() {
         active={shown}
         layout={nleLayout}
         title={<>{film.title} <span className="dim">· {genreName(film.contract.genre)} for {film.contract.studio.name}{reviewing ? ` · reviewing ${shownLabel}` : ''}</span></>}
-        status={<span className={`hud-pill ${left < 0 ? 'bad' : ''}`} title="Budget left"><Coins size={16} /> {money(left)}</span>}
+        status={<>
+          {outlook && <OutlookPill f={outlook} />}
+          <span className={`hud-pill ${left < 0 ? 'bad' : ''}`} title="Budget left"><Coins size={16} /> {money(left)}</span>
+        </>}
         actions={<button onClick={() => setBrief(true)}>Brief</button>}
         onHome={p.career && !film.results ? () => update(parkCareer) : undefined}
       >

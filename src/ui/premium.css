@@ -282,3 +282,25 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .conf-meter .bar > span { background: linear-gradient(90deg, #9e2f2a, #d6a23a 45%, #3d7a4a); }
 .conf-why { display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; }
 .conf-why span { padding: 1px 8px; border-radius: 999px; background: rgba(0,0,0,.05); }
+
+/* ---- Production outlook (shared forecast) ---- */
+.outlook-pill { cursor: pointer; border: 0; font: inherit; }
+.outlook-pill strong { margin-left: 4px; }
+.outlook-pill.good strong { color: #8fd19e; } .outlook-pill.bad strong { color: #ff9c8f; }
+.outlook-head { display: grid; justify-items: center; gap: 2px; padding: 6px 0 10px; }
+.outlook-grade { font-family: 'Cinzel', serif; font-size: 3.2rem; line-height: 1; }
+.outlook-grade.good { color: #2f6b3a; } .outlook-grade.bad { color: #9e2f2a; }
+.outlook-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 6px 0 10px; }
+.out-row { display: grid; gap: 1px; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,.04); }
+.out-k { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: #6b5848; }
+.out-sub { font-size: .78rem; }
+.risk-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 6px; }
+.risk { padding: 6px 10px; border-radius: 8px; border-left: 4px solid #c9b48e; background: rgba(0,0,0,.03); }
+.risk.r-high { border-left-color: #9e2f2a; background: #f8e3df; }
+.risk.r-medium { border-left-color: #c58a1d; }
+.risk.r-info { border-left-color: #6d8a6a; }
+.top-risk { display: block; width: 100%; text-align: left; font: inherit; font-size: .85rem; padding: 6px 10px; margin: 6px 0; border-radius: 8px; border: 0; border-left: 4px solid #c58a1d; background: #fbf1dc; color: #5a3d10; cursor: pointer; }
+.top-risk.r-high { border-left-color: #9e2f2a; background: #f8e3df; color: #6b1f1a; }
+.take-forecast { display: grid; gap: 4px; margin: 10px 0; }
+.tf-range { font-family: 'Cinzel', serif; font-size: 1.8rem; line-height: 1.1; }
+.factor-chips { display: flex; flex-wrap: wrap; gap: 4px; }

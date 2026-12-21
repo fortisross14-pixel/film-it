@@ -7,16 +7,20 @@ import { reducedMotion } from '../prefs';
 import { art } from '../art';
 import { IsoSet, stageActorFor, type StageActor, type StageBubble } from '../components/IsoSet';
 import { Bolt, Heart, Speech } from '../components/Icons';
-import { ActionBar, Sheet, Stat, useToast } from '../components/ui';
+import { ActionBar, Details, Sheet, Stat, useToast } from '../components/ui';
+import { TUNING } from '../../engine/tuning';
 import { Monitor, NleTimeline, Panel, timecode, type Track } from '../components/Nle';
 import { Glyph, Medallion, type GlyphName } from '../components/GameIcons';
+import { OutlookSheet, TopRisk, useForecast } from '../components/Outlook';
+import { expectedTake, weekPreview } from '../../engine/forecast';
 import { SETS, setById } from '../../engine/data/sets';
 import { toneById } from '../../engine/data/tones';
 import { actionById } from '../../engine/data/actions';
 import { describeBeat, money } from '../../engine/format';
 import { layout, participants } from '../../engine/script';
+import { postSummary } from '../../engine/post';
 import {
-  METERS, chooseVersion, chosenTake, crewWeekCost, doWeek, setFit, shootWeekCost, shootingBlockers,
+  METERS, chooseVersion, chosenTake, crewWeekCost, doWeek, predictMeters, setFit, shootWeekCost, shootingBlockers, takeScore,
   tryAgain, weeksLeft, weeksUsed, wrapShooting, budgetLeftShooting, type ShootResult,
 } from '../../engine/shooting';
 
@@ -131,6 +135,7 @@ export function ShootingScreen() {
           <>
             {result && <WeekResultCard r={result} onClose={() => setResult(null)} />}
             <WeekStatus film={film} />
+            <ShootRisk />
             {!review.readOnly && <div className="activity-grid">
               <button className="activity a-shoot" onClick={() => setFlow({ kind: 'shoot', sceneId: nextScene?.id })}>
                 <Medallion name="clapper" size={40} tone="ruby" /><strong>Shoot</strong>
@@ -177,12 +182,15 @@ export function ShootingScreen() {
       {flow?.kind === 'practice' && (
         <Sheet title="Rehearse" kicker={`1 week · ${money(crewWeekCost(film))}`} onClose={() => setFlow(null)}>
           <div className="list">
+            <p className="small muted">Rehearsing raises pace and lines for one scene. Cast tire a little.</p>
             {film.scenes.map((s, i) => {
               const pr = st.practice[s.id];
+              const sim = doWeek(p, { kind: 'practice', sceneId: s.id });
+              const pv = sim.ok ? weekPreview(p, sim.profile).find((x) => x.sceneId === s.id) : undefined;
               return (
                 <button key={s.id} className="list-row" onClick={() => apply(doWeek(p, { kind: 'practice', sceneId: s.id })) && setFlow(null)}>
                   <span className="scene-num">{i + 1}</span>
-                  <span className="list-main"><strong>{sceneName(film, s)}</strong><span className="small muted">{pr ? `Rehearsed: pace ${pr.pace} · lines ${pr.dialogue}` : 'Not rehearsed'}</span></span>
+                  <span className="list-main"><strong>{sceneName(film, s)}</strong><span className="small muted">{pr ? `Rehearsed: pace ${pr.pace} · lines ${pr.dialogue}` : 'Not rehearsed'}{chosenTake(s) ? ` · kept take ${chosenTake(s)!.score}` : ''}</span>{pv && <PreviewLine before={pv.before} after={pv.after} />}</span>
                   <span aria-hidden="true">›</span>
                 </button>
               );
@@ -207,6 +215,7 @@ export function ShootingScreen() {
             <Stat label="Bond" value={st.bond} />
             <Stat label="Avg. fatigue" value={`${avgFatigue(film)}%`} tone={avgFatigue(film) > 50 ? 'bad' : undefined} />
           </div>
+          <WeekEffect kind={flow.kind} />
         </Sheet>
       )}
       {st.pending && (
@@ -219,7 +228,10 @@ export function ShootingScreen() {
       <div className="nle-status">
         <ActionBar>
           <span className="bar-stat"><span className="kicker">Takes kept</span><strong>{kept}/{film.scenes.length}</strong></span>
-          <button className="primary grow" disabled={blockers.length > 0} onClick={() => confirm('Wrap shooting? The filler is shot in one week, then you move to the edit.') && apply(wrapShooting(p))}>
+          <button className="primary grow" disabled={blockers.length > 0} onClick={() => {
+            const post = postSummary(film, film.directorLevel ?? 1);
+            return confirm(`Wrap shooting? The filler is shot in one week (${money(crewWeekCost(film))}), then you move to the edit.\n\nThe edit as planned: about ${post.weeks} week${post.weeks === 1 ? '' : 's'} and ${money(post.cost)}. ${budgetLeftShooting(film) - crewWeekCost(film) - post.cost < 0 ? 'That is more than the money left: plan a lighter edit.' : `About ${money(budgetLeftShooting(film) - crewWeekCost(film) - post.cost)} left after that.`}`) && apply(wrapShooting(p));
+          }}>
             {blockers.length ? blockers[0] : "That's a wrap ›"}
           </button>
         </ActionBar>
@@ -228,10 +240,48 @@ export function ShootingScreen() {
   );
 }
 
+/** The most serious risk from the shared forecast, one tap from the full outlook. */
+function ShootRisk() {
+  const p = useProfile();
+  const f = useForecast(p, p.activeFilm);
+  const [open, setOpen] = useState(false);
+  if (!f) return null;
+  return (
+    <>
+      <TopRisk f={f} onOpen={() => setOpen(true)} />
+      {open && <OutlookSheet f={f} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** "take ≈ 58 → 64": what a week would do to the expected take of each scene. */
+function PreviewLine({ before, after }: { before: number; after: number }) {
+  const d = after - before;
+  return <span className={`small ${d > 0 ? 'good' : d < 0 ? 'bad' : 'muted'}`}>expected take {before}{d !== 0 ? ` → ${after}` : ' (no change)'}</span>;
+}
+
 const avgFatigue = (film: Film) => {
   const v = Object.values(film.shooting!.fatigue);
   return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : 0;
 };
+
+/** Club night / day off: the change in bond and fatigue, and the scenes it helps most. */
+function WeekEffect({ kind }: { kind: 'club' | 'relax' }) {
+  const p = useProfile();
+  const film = p.activeFilm!;
+  const sim = doWeek(p, { kind });
+  if (!sim.ok) return null;
+  const next = sim.profile.activeFilm!;
+  const pv = weekPreview(p, sim.profile).filter((x) => !chosenTake(film.scenes.find((s) => s.id === x.sceneId)!)).sort((a, b) => (b.after - b.before) - (a.after - a.before));
+  const name = (id: string) => `Scene ${film.scenes.findIndex((s) => s.id === id) + 1}`;
+  return (
+    <div className="stack">
+      <p className="small">After this week: bond {film.shooting!.bond} → <strong>{next.shooting!.bond}</strong> · fatigue {avgFatigue(film)}% → <strong>{avgFatigue(next)}%</strong></p>
+      {pv.slice(0, 3).map((x) => <span key={x.sceneId} className="small">{name(x.sceneId)}: <PreviewLine before={x.before} after={x.after} /></span>)}
+      {kind === 'relax' && <p className="small muted">The rest boost is used up by the next shoot.</p>}
+    </div>
+  );
+}
 
 function WeekStatus({ film }: { film: Film }) {
   const st = film.shooting!;
@@ -316,7 +366,10 @@ function ShootFlow({ initialScene, onApply, onClose }: { initialScene?: string; 
     );
   }
   const set = setById(setId ?? sortedSets[0].id);
-  void level;
+  const predicted = predictMeters(film, scene, set, focus, level);
+  const expected = takeScore(scene, predicted.meters);
+  const noise = Math.round(expected * TUNING.shooting.noise);
+  const best = expectedTake(film, scene, p.unlocks.sets, level);
   const st = film.shooting!;
   const ids = participants(scene);
   const castHere = ids.map((id) => film.roles.find((r) => r.id === id)).filter(Boolean) as Film['roles'];
@@ -344,7 +397,7 @@ function ShootFlow({ initialScene, onApply, onClose }: { initialScene?: string; 
         <button title={`Rehearse this scene · 1 week · ${week}`} onClick={() => onApply(doWeek(p, { kind: 'practice', sceneId: scene.id })) && onClose()}>Rehearse</button>
         <button title={`Rest the cast · 1 week · ${week}`} onClick={() => onApply(doWeek(p, { kind: 'relax' })) && onClose()}>Day off</button>
         <button className="record grow" onClick={() => onApply(doWeek(p, { kind: 'shoot', sceneId: scene.id, setId: set.id, focus })) && onClose()}>
-          <span className="rec-dot" /> Record · {money(shootWeekCost(film, scene, set))}
+          <span className="rec-dot" /> Record · {money(shootWeekCost(film, scene, set))} · ≈{expected}
         </button>
       </>}
     >
@@ -365,6 +418,22 @@ function ShootFlow({ initialScene, onApply, onClose }: { initialScene?: string; 
           </button>
         ))}
       </div>
+      <div className="section-label">Direct for</div>
+      <div className="seg">
+        {METERS.map((m) => <button key={m} className={focus === m ? 'on' : ''} aria-pressed={focus === m} onClick={() => setFocus(m)}>{METER_ICON[m]} {METER_LABEL[m]}</button>)}
+      </div>
+      <div className="card take-forecast">
+        <span className="kicker">Expected take</span>
+        <strong className="tf-range">{Math.max(0, expected - noise)}–{Math.min(100, expected + noise)}</strong>
+        <span className="small muted">
+          {METERS.map((m) => `${METER_LABEL[m]} ≈${predicted.meters[m]}`).join(' · ')}
+          {chosenTake(scene) ? ` · kept take ${chosenTake(scene)!.score}` : ''}
+        </span>
+        {best.score > expected + 2 && <span className="small warn">Best you can expect here: ≈{best.score} on the {setById(best.setId).name} set, directing for {METER_LABEL[best.focus].toLowerCase()}.</span>}
+        <Details label="Why">
+          <div className="factor-chips">{predicted.factors.map((x) => <span key={x.label} className="chip">{x.label} {x.value}</span>)}</div>
+        </Details>
+      </div>
       <div className="section-label">On set today</div>
       <div className="cond-grid">
         <span className="cond"><span className="cond-k">Set fit</span><strong className={num(fit, 75, 50)}>{fit}</strong></span>
@@ -374,10 +443,6 @@ function ShootFlow({ initialScene, onApply, onClose }: { initialScene?: string; 
         {pairs.map((x) => (
           <span key={x.names} className="cond"><span className="cond-k">{x.names}</span><strong className={x.v === undefined ? 'muted' : num(x.v, 15, -10)}>{x.v === undefined ? '?' : `${x.v > 0 ? '+' : ''}${x.v}`}</strong><span className="cond-sub">chemistry</span></span>
         ))}
-      </div>
-      <div className="section-label">Direct for</div>
-      <div className="seg">
-        {METERS.map((m) => <button key={m} className={focus === m ? 'on' : ''} aria-pressed={focus === m} onClick={() => setFocus(m)}>{METER_ICON[m]} {METER_LABEL[m]}</button>)}
       </div>
       {scene.takes.length > 0 && (
         <>
