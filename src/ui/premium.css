@@ -132,7 +132,8 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
   background: radial-gradient(circle at 50% 62%, rgba(255, 214, 120, 0.45), transparent 45%);
   animation: glow 3.2s ease-in-out infinite; }
 @keyframes glow { 50% { opacity: 0.55; } }
-.carpet-art .steps-poster, .carpet-art .marquee-title { position: relative; z-index: 2; }
+/* Keep the marquee title and poster absolutely placed over the artwork (styles.css); only lift them above the glow. */
+.carpet-art .steps-poster, .carpet-art .marquee-title { z-index: 2; }
 
 /* The grade: a rubber stamp slammed onto the results (large tier). */
 .results-col.slammed { animation: slam-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) 0.55s both; }
@@ -321,3 +322,8 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .retro-poster { display: grid; justify-items: center; gap: 2px; flex: 0 0 auto; scroll-snap-align: start; }
 .retro-list { display: grid; gap: 4px; padding-left: 18px; }
 .lb-row { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+
+/* Premiere: titles on the dark result cards stay readable; the laurels frame the word "Awards". */
+.chart-card .panel-title, .chart-card .panel-title .icon { color: inherit; }
+.awards-label .laurels { width: 120px !important; height: 92px !important; }
+.awards-label .laurels .kicker { font-size: 0.62rem; letter-spacing: 0.12em; }

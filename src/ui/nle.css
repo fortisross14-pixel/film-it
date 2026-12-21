@@ -256,7 +256,9 @@
 .nle .sheet .chip, .nle .sheet .tag { background: var(--nle-panel3); color: var(--nle-text); border-color: #45454c; }
 .nle .sheet .version, .nle .sheet .take-card { background: var(--nle-panel2); border-color: var(--nle-line); color: var(--nle-text); }
 .nle .sheet .version.best, .nle .sheet .version.on { border-color: var(--nle-blue); }
-.nle .sheet .stage, .nle .sheet .studio-stage { background: radial-gradient(ellipse at center, #26262b, #0d0d0f); border: 1px solid #000; }
+.nle .sheet .stage { background: radial-gradient(ellipse at center, #26262b, #0d0d0f); border: 1px solid #000; }
+/* The studio stage keeps its artwork (inline background-image): set only the colour, never the shorthand. */
+.nle .sheet .studio-stage { background-color: #0d0d0f; border: 1px solid #000; }
 .nle .sheet .factor-chips .tag { background: #151517; }
 .nle .sheet .list-row { background: var(--nle-panel2); border-color: var(--nle-line); color: var(--nle-text); }
 .nle .sheet .list-row.pick.on { border-color: var(--nle-blue); }

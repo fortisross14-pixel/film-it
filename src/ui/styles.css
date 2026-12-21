@@ -630,7 +630,7 @@ button.record { font-size: 1.1rem; letter-spacing: 0.08em; }
 .title-sub { color: var(--chrome-text); font-family: var(--display); letter-spacing: 0.2em; text-transform: uppercase; }
 .title-screen .slots .card { background: var(--panel); color: var(--text); }
 .title-screen .settings > button { background: rgba(0,0,0,0.4); color: var(--chrome-text); border-color: #6b5848; }
-.studio-stage { background-size: cover; background-position: center; }
+.studio-stage { background-size: cover; background-position: center; background-repeat: no-repeat; }
 .carpet-col { background: none; min-height: 0; padding: 0; display: grid; gap: 10px; align-content: start; overflow: visible; }
 .carpet-art { position: relative; width: 100%; aspect-ratio: 2 / 3; background-size: cover; background-position: center; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); overflow: hidden; }
 .marquee-title { position: absolute; left: 18%; right: 18%; top: 22%; height: 17%; display: grid; place-items: center; text-align: center;

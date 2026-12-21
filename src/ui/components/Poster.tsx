@@ -48,6 +48,21 @@ export interface PosterCredits {
   faces?: Actor[];
 }
 
+/** Greedy word wrap; letters are ~0.68 em wide with the poster's letter-spacing. */
+function fitTitle(text: string, size: number): { lines: string[]; size: number } {
+  const words = text.split(' ').filter(Boolean);
+  for (let s = size; ; s *= 0.88) {
+    const max = Math.max(4, Math.floor(184 / (s * 0.68 + 1.5)));
+    const lines: string[] = [];
+    for (const w of words) {
+      const last = lines[lines.length - 1];
+      if (last !== undefined && (last + ' ' + w).length <= max) lines[lines.length - 1] = last + ' ' + w;
+      else lines.push(w);
+    }
+    if (s < 9 || (lines.length <= 3 && lines.every((l) => l.length <= max))) return { lines, size: s };
+  }
+}
+
 export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits }: {
   title: string; genre: GenreId; seed?: string | number; width?: number; art?: string; showTitle?: boolean;
   design?: Partial<PosterDesign>; credits?: PosterCredits;
@@ -61,7 +76,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   const p = PAL[motif];
   const id = `g${hash(seedKey)}`;
   const font = FONT_FAMILY[design?.titleFont ?? 'epic'];
-  const tSize = TITLE_SIZE[design?.titleSize ?? 'm'];
+  const baseSize = TITLE_SIZE[design?.titleSize ?? 'm'];
   const faces = credits?.faces ?? [];
   const names = (credits?.names ?? []).filter((n) => n.size !== 'hidden');
   const dirSize = CREDIT_SIZE[design?.directorSize ?? 'hidden'];
@@ -73,8 +88,10 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
     for (let x = 0; x <= 200; x += 25) d += ` L${x} ${y - rng.int(0, amp)}`;
     return `${d} L200 300 L0 300 Z`;
   };
-  const words = title.toUpperCase().split(' ');
-  const lines = words.length > 2 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : words.length === 2 && title.length * tSize > 260 ? words : [title.toUpperCase()];
+  // Wrap the title into up to 3 lines that fit the 200-wide poster, shrinking the font if needed.
+  const fit = fitTitle(title.toUpperCase(), baseSize);
+  const tSize = fit.size;
+  const lines = fit.lines;
   const titleText = design?.titleFont === 'elegant' ? lines.map((l) => l.charAt(0) + l.slice(1).toLowerCase()) : lines;
   const titleY = 262 - (lines.length - 1) * tSize * 0.9 - (dirSize ? 4 : 0);
 
