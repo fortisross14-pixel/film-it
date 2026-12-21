@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FilmPoster } from '../components/Poster';
 import { genreName } from '../../engine/data/genres';
 import { useGame, useProfile } from '../store';
 import { Clapper, Coins, Film, Masks, People, Trophy } from '../components/Icons';
@@ -42,6 +43,7 @@ export function ProductionScreen() {
           if (confirm('Abandon this film? The contract is lost.')) { setBrief(false); update(abandonFilm); }
         }}>Abandon film</button>
       )}>
+      <div className="brief-poster"><FilmPoster film={film} width={130} /></div>
       <ContractDetails c={film.contract} />
     </Sheet>
   );
@@ -73,7 +75,7 @@ export function ProductionScreen() {
         }))}
         active={shown}
         layout={nleLayout}
-        title={<>{film.title} <span className="dim">· {genreName(film.contract.genre)} for {film.contract.studio.name}{reviewing ? ` · reviewing ${shownLabel}` : ''}</span></>}
+        title={<><span className="bar-poster"><FilmPoster film={film} width={20} /></span>{film.title} <span className="dim">· {genreName(film.contract.genre)} for {film.contract.studio.name}{reviewing ? ` · reviewing ${shownLabel}` : ''}</span></>}
         status={<>
           {outlook && <OutlookPill f={outlook} />}
           <span className={`hud-pill ${left < 0 ? 'bad' : ''}`} title="Budget left"><Coins size={16} /> {money(left)}</span>

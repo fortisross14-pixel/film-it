@@ -3,6 +3,8 @@
 // of star faces and a frame. Deterministic per seed. Commissioned art can replace the
 // background via `art`.
 import { posterArt } from '../posterArt';
+import { posterOf } from '../../engine/marketing';
+import { posterLook, type PosterLook } from '../posterLook';
 import { posterTier, type PosterTier } from '../../engine/premiere';
 import type { Actor, GenreId, PosterDesign, PosterFont, PosterSize, PosterStyle } from '../../engine/types';
 import { createRng } from '../../engine/rng';
@@ -65,11 +67,13 @@ function fitTitle(text: string, size: number): { lines: string[]; size: number }
   }
 }
 
-export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits, tier = 'standard', classicId, artSeed }: {
+export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits, tier = 'standard', classicId, artSeed, installment = 0 }: {
   title: string; genre: GenreId; seed?: string | number; width?: number; art?: string; showTitle?: boolean;
   design?: Partial<PosterDesign>; credits?: PosterCredits; tier?: PosterTier; classicId?: string;
   /** A franchise's look: every installment uses its first film's painting. */
   artSeed?: string;
+  /** Installment of a franchise (0 = first): each gets its own treatment of the painting. */
+  installment?: number;
 }) {
   const h = (width * 3) / 2;
   if (art) return <img src={art} alt={title} width={width} height={h} className="poster" />;
@@ -81,9 +85,12 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   const id = `g${hash(seedKey)}`;
   // A painted background for the genre when the game has some (see posterArt.ts).
   const painted = posterArt(genre, hash(artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`), tier, classicId);
+  const lookKey = artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`;
+  const look = posterLook(lookKey, installment, !!classicId && installment === 0);
   const font = FONT_FAMILY[design?.titleFont ?? 'epic'];
   const baseSize = TITLE_SIZE[design?.titleSize ?? 'm'];
-  const faces = credits?.faces ?? [];
+  // A painting has its own people: the cast's faces go on drawn posters only.
+  const faces = painted ? [] : credits?.faces ?? [];
   const names = (credits?.names ?? []).filter((n) => n.size !== 'hidden');
   const dirSize = CREDIT_SIZE[design?.directorSize ?? 'hidden'];
   const frame = design?.frame ?? 'none';
@@ -95,11 +102,14 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
     return `${d} L200 300 L0 300 Z`;
   };
   // Wrap the title into up to 3 lines that fit the 200-wide poster, shrinking the font if needed.
-  const fit = fitTitle(title.toUpperCase(), baseSize);
+  const fit = fitTitle(title.toUpperCase(), Math.round(baseSize * look.scale));
   const tSize = fit.size;
   const lines = fit.lines;
   const titleText = design?.titleFont === 'elegant' ? lines.map((l) => l.charAt(0) + l.slice(1).toLowerCase()) : lines;
-  const titleY = 262 - (lines.length - 1) * tSize * 0.9 - (dirSize ? 4 : 0);
+  const titleTop = !!painted && look.titleTop;
+  const titleY = titleTop ? 44 + tSize * 0.4 : 262 - (lines.length - 1) * tSize * 0.9 - (dirSize ? 4 : 0);
+  const onMatte = !!painted && (look.framing === 'inset' || look.framing === 'arch' || look.framing === 'band');
+  const ink = painted ? look.titleColor : '#f6ecd8';
 
   // Faces lineup: big centre portrait for one face, an ensemble row for several (Avengers-style).
   const faceSize = faces.length <= 1 ? 92 : faces.length === 2 ? 74 : faces.length <= 4 ? 56 : 44;
@@ -115,7 +125,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
         <filter id={`${id}glow`}><feGaussianBlur stdDeviation="2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
       </defs>
       <rect width="200" height="300" fill={`url(#${id}s)`} />
-      {painted ? <image href={painted} x="0" y="0" width="200" height="300" preserveAspectRatio="xMidYMid slice" /> : <>
+      {painted ? <PaintedArt href={painted} look={look} id={id} /> : <>
       {stars.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" opacity={0.7} />)}
       {(motif === 'scifi' || motif === 'drama' || motif === 'fantasy') && (
         <>
@@ -170,23 +180,23 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
           <Face actor={a} size={faceSize} />
         </g>
       ))}
-      <rect width="200" height="300" fill={`url(#${id}fade)`} />
+      {!onMatte && <rect width="200" height="300" fill={`url(#${id}fade)`} transform={titleTop ? 'rotate(180 100 150)' : undefined} />}
       {names.length > 0 && (
-        <text x="100" y="22" textAnchor="middle" fill="#f6ecd8" fontFamily="'Nunito', sans-serif" fontWeight="800" letterSpacing="1.2">
+        <text x="100" y={titleTop ? (dirSize ? 276 : 286) : onMatte && look.framing !== 'band' ? 12 : 22} textAnchor="middle" fill={onMatte && look.framing !== 'band' ? look.matteInk : '#f6ecd8'} fontFamily="'Nunito', sans-serif" fontWeight="800" letterSpacing="1.2">
           {names.map((n, i) => (
             <tspan key={i} fontSize={CREDIT_SIZE[n.size]} dx={i ? 6 : 0}>{n.name.toUpperCase()}</tspan>
           ))}
         </text>
       )}
       {showTitle && (
-        <text x="100" y={titleY} textAnchor="middle" className="poster-title" fill="#f6ecd8" fontSize={tSize} fontFamily={font} letterSpacing={design?.titleFont === 'elegant' ? 0 : 1.5}
-          style={{ paintOrder: 'stroke', stroke: 'rgba(0,0,0,0.45)', strokeWidth: 1.5 }}>
+        <text x="100" y={titleY} textAnchor="middle" className="poster-title" fill={ink} fontSize={tSize} fontFamily={font} letterSpacing={design?.titleFont === 'elegant' ? 0 : painted ? look.spacing : 1.5}
+          style={{ paintOrder: 'stroke', stroke: onMatte ? 'none' : 'rgba(0,0,0,0.45)', strokeWidth: 1.5 }}>
           {titleText.map((l, i) => <tspan key={i} x="100" dy={i ? tSize * 0.95 : 0}>{l}</tspan>)}
         </text>
       )}
       {dirSize > 0 && credits?.director && (
-        <text x="100" y="290" textAnchor="middle" fill="#e9d9b6" fontSize={dirSize} fontFamily="'Nunito', sans-serif" fontWeight="700" letterSpacing="2">
-          A FILM BY {credits.director.toUpperCase()}
+        <text x="100" y="290" textAnchor="middle" fill={onMatte && look.framing === 'inset' ? look.matteInk : '#e9d9b6'} fontSize={dirSize} fontFamily="'Nunito', sans-serif" fontWeight="700" letterSpacing="2">
+          {'A FILM BY '}{credits.director.toUpperCase()}
         </text>
       )}
       {frame === 'gold' && <rect x="5" y="5" width="190" height="290" fill="none" stroke="#d9b45a" strokeWidth="3" rx="3" />}
@@ -205,12 +215,70 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
 
 /** A film's own poster, as designed in the poster studio. */
 export function FilmPoster({ film, width = 200 }: { film: import('../../engine/types').Film; width?: number }) {
-  const d = film.poster;
+  const d = posterOf(film);
   const order = [...film.roles].sort((a, b) => ['lead', 'second', 'support', 'minor'].indexOf(a.billing) - ['lead', 'second', 'support', 'minor'].indexOf(b.billing));
   const credits: PosterCredits = {
     director: film.directorName,
     names: d ? order.filter((r) => r.actor).map((r) => ({ name: r.actor!.name, size: d.billing[r.id] ?? 'hidden' })) : [],
     faces: d ? d.faces.map((id) => film.roles.find((r) => r.id === id)?.actor).filter(Boolean) as Actor[] : [],
   };
-  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} artSeed={film.franchise?.artSeed} width={width} design={d} credits={credits} tier={posterTier(film)} classicId={film.franchise?.classicId} />;
+  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} artSeed={film.franchise?.artSeed} width={width} design={d} credits={credits} tier={posterTier(film)} classicId={film.franchise?.classicId} installment={film.franchise?.artSeed ? (film.franchise.number ?? 1) - 1 : 0} />;
+}
+
+const TONE_FILTER: Record<PosterLook['tone'], JSX.Element | null> = {
+  color: null,
+  mono: <feColorMatrix type="saturate" values="0" />,
+  sepia: <feColorMatrix type="matrix" values=".393 .769 .189 0 0  .349 .686 .168 0 0  .272 .534 .131 0 0  0 0 0 1 0" />,
+  cool: <><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.04 0.55" /><feFuncG type="table" tableValues="0.08 0.82" /><feFuncB type="table" tableValues="0.2 1" /></feComponentTransfer></>,
+  warm: <><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="table" tableValues="0.16 1" /><feFuncG type="table" tableValues="0.04 0.78" /><feFuncB type="table" tableValues="0.06 0.5" /></feComponentTransfer></>,
+  contrast: <><feComponentTransfer><feFuncR type="linear" slope="1.35" intercept="-0.14" /><feFuncG type="linear" slope="1.35" intercept="-0.14" /><feFuncB type="linear" slope="1.35" intercept="-0.14" /></feComponentTransfer><feColorMatrix type="saturate" values="1.3" /></>,
+  faded: <><feColorMatrix type="saturate" values="0.5" /><feComponentTransfer><feFuncR type="linear" slope="0.8" intercept="0.14" /><feFuncG type="linear" slope="0.8" intercept="0.12" /><feFuncB type="linear" slope="0.8" intercept="0.1" /></feComponentTransfer></>,
+};
+
+/** A painting with its treatment: tone, framing, mirror and an overlay. */
+function PaintedArt({ href, look, id }: { href: string; look: PosterLook; id: string }) {
+  const f = TONE_FILTER[look.tone];
+  // Where the painting sits: the whole poster, zoomed, or a window on a matte.
+  const win = look.framing === 'inset' ? { x: 14, y: 14, w: 172, h: 214 }
+    : look.framing === 'arch' ? { x: 22, y: 18, w: 156, h: 212 }
+    : look.framing === 'band' ? { x: 0, y: 0, w: 200, h: 222 }
+    : { x: 0, y: 0, w: 200, h: 300 };
+  const z = look.framing === 'zoom' || look.framing === 'zoomShift' ? look.zoom : 1;
+  const iw = win.w * z, ih = win.h * z;
+  const ix = win.x - (iw - win.w) * look.fx, iy = win.y - (ih - win.h) * look.fy;
+  const clip = look.framing === 'arch'
+    ? `M${win.x} ${win.y + win.h} V${win.y + win.w / 2} A${win.w / 2} ${win.w / 2} 0 0 1 ${win.x + win.w} ${win.y + win.w / 2} V${win.y + win.h} Z`
+    : `M${win.x} ${win.y} H${win.x + win.w} V${win.y + win.h} H${win.x} Z`;
+  return (
+    <>
+      <defs>
+        {f && <filter id={`${id}tone`} colorInterpolationFilters="sRGB">{f}</filter>}
+        <clipPath id={`${id}win`}><path d={clip} /></clipPath>
+        <filter id={`${id}clouds`} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.011 0.02" numOctaves="4" seed={look.seed} />
+          <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  2.4 0 0 0 -0.85" />
+        </filter>
+        <filter id={`${id}grain`} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed={look.seed} />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
+        <radialGradient id={`${id}vig`} cx="0.5" cy="0.45" r="0.75"><stop offset="0.5" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.8" /></radialGradient>
+        <linearGradient id={`${id}leak`} x1={look.flip ? 1 : 0} y1="0" x2={look.flip ? 0 : 1} y2="0.7"><stop offset="0" stopColor="#ff7a2e" stopOpacity="0.75" /><stop offset="0.45" stopColor="#ff3d6e" stopOpacity="0.25" /><stop offset="0.8" stopColor="#ff3d6e" stopOpacity="0" /></linearGradient>
+        <pattern id={`${id}dots`} width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="2" cy="2" r="0.9" fill="#000" /></pattern>
+      </defs>
+      {win.w < 200 || win.h < 300 ? <rect width="200" height="300" fill={look.matte} /> : null}
+      <g clipPath={`url(#${id}win)`}>
+        <g transform={look.flip ? 'translate(200 0) scale(-1 1)' : undefined}>
+          <image href={href} x={look.flip ? 200 - ix - iw : ix} y={iy} width={iw} height={ih} preserveAspectRatio="xMidYMid slice" filter={f ? `url(#${id}tone)` : undefined} />
+        </g>
+        {look.overlay === 'clouds' && <rect x={win.x} y={win.y} width={win.w} height={win.h} filter={`url(#${id}clouds)`} opacity="0.8" />}
+        {look.grain && <rect x={win.x} y={win.y} width={win.w} height={win.h} filter={`url(#${id}grain)`} opacity="0.22" style={{ mixBlendMode: 'overlay' }} />}
+        {look.overlay === 'vignette' && <rect x={win.x} y={win.y} width={win.w} height={win.h} fill={`url(#${id}vig)`} />}
+        {look.overlay === 'leak' && <rect x={win.x} y={win.y} width={win.w} height={win.h} fill={`url(#${id}leak)`} style={{ mixBlendMode: 'screen' }} />}
+        {look.overlay === 'halftone' && <rect x={win.x} y={win.y} width={win.w} height={win.h} fill={`url(#${id}dots)`} opacity="0.28" />}
+      </g>
+      {(look.framing === 'inset' || look.framing === 'arch') && <path d={clip} fill="none" stroke={look.matteInk} strokeOpacity="0.6" strokeWidth="1.2" />}
+      {look.framing === 'band' && <rect y="222" width="200" height="2" fill={look.matteInk} opacity="0.7" />}
+    </>
+  );
 }

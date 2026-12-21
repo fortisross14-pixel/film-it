@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FilmPoster } from '../components/Poster';
 import { LOCKED_MSG, useReview } from '../review';
 import type { Film, Meter, PendingShoot, Profile, Scene } from '../../engine/types';
 import { useGame, useProfile } from '../store';
@@ -175,6 +176,7 @@ export function ShootingScreen() {
       </Monitor>
 
       <Panel area="side" title="Cast">
+        <div className="side-poster"><FilmPoster film={film} width={96} /></div>
         <CastStatus film={film} />
       </Panel>
 

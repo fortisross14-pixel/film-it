@@ -356,3 +356,8 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .franchise-card { display: flex; gap: 12px; align-items: flex-start; }
 .franchise-card .poster { flex: none; }
 .franchise-films { margin: 4px 0 0; padding-left: 18px; }
+/* The film's poster during production: top bar thumbnail, side panels, brief. */
+.bar-poster { display: inline-flex; vertical-align: middle; margin-right: 8px; }
+.bar-poster .poster { border-radius: 2px; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.side-poster, .brief-poster { display: flex; justify-content: center; margin: 2px 0 10px; }
+.side-poster .poster, .brief-poster .poster { border-radius: 4px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }

@@ -1,90 +1,53 @@
 import { TitleField } from './TitleField';
-import type { Film, MarketingLevel, PosterSize } from '../../engine/types';
+import type { Film, MarketingLevel } from '../../engine/types';
 import { gear } from '../../engine/data/upgrades';
-import { FilmPoster, FONT_FAMILY } from './Poster';
+import { FilmPoster } from './Poster';
 import { Face } from './Face';
 import { Popcorn, Ticket } from './Icons';
 import { money } from '../../engine/format';
 import { RELEASES, releaseId, releasePlan, setRelease } from '../../engine/marketing';
 import {
-  POSTER_FONTS, POSTER_STYLES, editPoster, effectiveBoxOfficeTarget, marketingLevel, marketingSpend, posterOf, posterScore,
-  regenerateFee, regeneratePoster, requestMarketing, type MarketingResult,
+  effectiveBoxOfficeTarget, marketingLevel, marketingSpend, posterOf, posterScore,
+  requestMarketing, type MarketingResult,
 } from '../../engine/marketing';
 import type { FilmRecord } from '../../engine/types';
 import { TUNING } from '../../engine/tuning';
 
-const SIZES: PosterSize[] = ['hidden', 's', 'm', 'l'];
-const SIZE_LABEL: Record<PosterSize, string> = { hidden: 'Off', s: 'S', m: 'M', l: 'L' };
 const starTag = (sp: number) => (sp >= TUNING.poster.superstarAt ? 'Superstar' : sp >= TUNING.poster.starAt ? 'Star' : sp < TUNING.poster.nobodyBelow ? 'Unknown' : 'Known');
 
 export function PosterStudio({ film, history, onApply }: { film: Film; history: FilmRecord[]; onApply: (r: MarketingResult) => boolean }) {
   const d = posterOf(film);
   const score = posterScore(film, history, d);
-  const cast = film.roles.filter((r) => r.actor);
-  const set = (patch: Parameters<typeof editPoster>[1]) => onApply(editPoster(film, patch));
-  const style = POSTER_STYLES.find((s) => s.id === d.style)!;
+  const billed = film.roles.filter((r) => r.actor && (d.billing[r.id] ?? 'hidden') !== 'hidden');
 
   return (
     <div className="card poster-studio">
-      <h3 className="panel-title small-title">🖼 Poster studio</h3>
+      <h3 className="panel-title small-title">🖼 The poster</h3>
       <div className="poster-studio-grid">
         <div className="poster-preview">
-          <FilmPoster film={{ ...film, poster: d }} width={250} />
-          <div className="row">
-            <button onClick={() => onApply(regeneratePoster(film))}>↻ New design ({money(regenerateFee(film))})</button>
-          </div>
-          <p className="small muted">Background: {style.name} · redesigns cost more each time</p>
+          <FilmPoster film={film} width={250} />
+          <p className="small muted">Made by {film.contract.studio.name}'s marketing team. It's how audiences will remember the film.</p>
         </div>
         <div className="poster-controls">
           <TitleField film={film} onApply={onApply} />
           <div className="poster-score">
             <span className="big">{score.total}</span>
-            <span className="small">Poster score<br /><span className="muted">adds buzz and opening weekend</span></span>
+            <span className="small">Poster score<br /><span className="muted">adds buzz and opening weekend · stars on the cast make it sell</span></span>
           </div>
-          {(['style', 'title', 'billing', 'faces', 'director'] as const).map((k) => (
+          {(['style', 'title', 'billing', 'faces'] as const).map((k) => (
             <div key={k} className="weight"><span>{k[0].toUpperCase() + k.slice(1)}</span><span className="bar"><span style={{ width: `${score[k]}%` }} /></span><span className="muted">{score[k]}</span></div>
           ))}
-          {score.tips.length > 0 && <ul className="reqs small tips">{score.tips.slice(0, 5).map((t) => <li key={t}>{t}</li>)}</ul>}
-
-          <div className="section-label">Title</div>
-          <div className="row wrap">
-            {POSTER_FONTS.map((f) => (
-              <button key={f.id} className={`font-btn ${d.titleFont === f.id ? 'primary' : ''}`} style={{ fontFamily: FONT_FAMILY[f.id] }} onClick={() => set({ titleFont: f.id })} title={f.name}>
-                {f.name.split(' ')[0]}
-              </button>
-            ))}
-          </div>
-          <div className="row">
-            <span className="field-label">Size</span>
-            {(['s', 'm', 'l'] as const).map((s) => <button key={s} className={d.titleSize === s ? 'primary' : ''} onClick={() => set({ titleSize: s })}>{SIZE_LABEL[s]}</button>)}
-          </div>
-
-          <div className="section-label">Billing · names and faces</div>
-          {cast.map((r) => (
-            <div key={r.id} className="billing-row">
-              <Face actor={r.actor!} size={36} />
-              <span className="billing-name"><strong>{r.actor!.name}</strong><span className="small muted">{starTag(r.actor!.starPower)} · ★{r.actor!.starPower}</span></span>
-              <span className="seg">
-                {SIZES.map((s) => (
-                  <button key={s} className={(d.billing[r.id] ?? 'hidden') === s ? 'primary' : ''} onClick={() => set({ billing: { [r.id]: s } })} aria-label={`${r.actor!.name} name size ${SIZE_LABEL[s]}`}>{SIZE_LABEL[s]}</button>
-                ))}
-              </span>
-              <label className="choice inline">
-                <input type="checkbox" checked={d.faces.includes(r.id)} onChange={(e) => set({ faces: e.target.checked ? [...d.faces, r.id] : d.faces.filter((x) => x !== r.id) })} />
-                Face
-              </label>
-            </div>
-          ))}
-
-          <div className="section-label">Director credit · {film.directorName}</div>
-          <div className="row">
-            {SIZES.map((s) => <button key={s} className={d.directorSize === s ? 'primary' : ''} onClick={() => set({ directorSize: s })}>{SIZE_LABEL[s]}</button>)}
-          </div>
-
-          <div className="section-label">Frame</div>
-          <div className="row">
-            {(['none', 'gold', 'film', 'neon'] as const).map((f) => <button key={f} className={d.frame === f ? 'primary' : ''} onClick={() => set({ frame: f })}>{f}</button>)}
-          </div>
+          {billed.length > 0 && (
+            <>
+              <div className="section-label">On the poster</div>
+              {billed.map((r) => (
+                <div key={r.id} className="billing-row">
+                  <Face actor={r.actor!} size={32} />
+                  <span className="billing-name"><strong>{r.actor!.name}</strong><span className="small muted">{starTag(r.actor!.starPower)} · ★{r.actor!.starPower}</span></span>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </div>
     </div>

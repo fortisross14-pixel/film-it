@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { FilmPoster } from '../components/Poster';
 import { TitleField } from '../components/TitleField';
 import { LOCKED_MSG, useReview } from '../review';
 import type { Beat, Film, RoleType, Scene, Tone } from '../../engine/types';
@@ -145,6 +146,7 @@ export function ScriptEditor() {
       </Monitor>
 
       <Panel area="side" title="Brief">
+        <div className="side-poster"><FilmPoster film={film} width={110} /></div>
         <TitleField film={film} onApply={apply} />
         <Requirements reqs={reqs} />
         <div className="icon-stats">

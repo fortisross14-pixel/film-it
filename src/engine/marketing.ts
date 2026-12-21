@@ -66,18 +66,32 @@ function rollStyle(film: Film, n: number): { style: PosterStyle; seed: number } 
   return { style: rng.weighted(weights), seed: rng.int(1, 1_000_000) };
 }
 
-/** The film's poster, or the first generated draft. */
+/**
+ * The film's poster. The studio's marketing team makes it (the director doesn't): a font that
+ * suits the genre (a franchise changes it each installment), stars billed big, unknowns left off,
+ * the biggest stars' faces. It follows the cast as it is hired. Older saves keep their own design.
+ */
 export function posterOf(film: Film): PosterDesign {
   if (film.poster) return film.poster;
-  const lead = film.roles.find((r) => r.type === 'main');
+  const genre = film.contract.genre;
+  const fonts = POSTER_FONTS.filter((f) => f.fit[genre] >= 55).sort((a, b) => b.fit[genre] - a.fit[genre]);
+  const k = (film.franchise?.number ?? 1) - 1;
+  const font = fonts[(hash(film.franchise?.artSeed ?? film.id) + k) % Math.min(fonts.length, 3)];
+  const cast = film.roles.filter((r) => r.actor);
+  const size = (r: Role): PosterSize => {
+    const c = starClass(r.actor!.starPower);
+    return c === 'superstar' ? 'l' : c === 'star' ? 'm' : c === 'known' ? (r.billing === 'lead' ? 'm' : 's') : 'hidden';
+  };
+  const faces = cast.filter((r) => ['superstar', 'star'].includes(starClass(r.actor!.starPower)))
+    .sort((a, b) => b.actor!.starPower - a.actor!.starPower).slice(0, P().maxFaces).map((r) => r.id);
   return {
     ...rollStyle(film, 0),
     regenerations: 0,
-    titleFont: 'classic',
+    titleFont: font.id,
     titleSize: 'l',
-    directorSize: 'hidden',
-    billing: Object.fromEntries(film.roles.map((r) => [r.id, r.id === lead?.id ? 'm' : 's'])),
-    faces: [],
+    directorSize: 's',
+    billing: Object.fromEntries(cast.map((r) => [r.id, size(r)])),
+    faces,
     frame: 'none',
   };
 }
