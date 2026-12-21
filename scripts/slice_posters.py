@@ -2,6 +2,8 @@
 """Cut an AI-made grid of posters into single poster backgrounds for the game.
 
     python3 scripts/slice_posters.py GRID.png GENRE [--cols 3] [--rows 3] [--name style]
+    python3 scripts/slice_posters.py GRID.png columns --cols 8 --rows 6 --tier low   (one genre per column,
+        in the order action drama romance comedy thriller horror scifi fantasy)
 
 Writes src/assets/posters/GENRE/<name>-NN.webp at 400x600 (2:3). Each cell is trimmed a little
 to drop the gutters, then centre-cropped to 2:3. Needs Pillow (pip install pillow).
@@ -9,7 +11,8 @@ to drop the gutters, then centre-cropped to 2:3. Needs Pillow (pip install pillo
 import argparse, os, sys
 from PIL import Image
 
-GENRES = {'action', 'drama', 'romance', 'comedy', 'thriller', 'horror', 'scifi', 'fantasy'}
+ORDER = ['action', 'drama', 'romance', 'comedy', 'thriller', 'horror', 'scifi', 'fantasy']
+GENRES = set(ORDER)
 
 def runs(img, axis, count):
     """Find the panels between white gutters: runs of non-white columns (or rows)."""
@@ -37,19 +40,24 @@ def main():
     ap.add_argument('--cols', type=int, default=3); ap.add_argument('--rows', type=int, default=3)
     ap.add_argument('--name', default=None, help='file prefix (default: the grid file name)')
     ap.add_argument('--masterpiece', action='store_true', help='write into GENRE/masterpiece/')
+    ap.add_argument('--tier', choices=['low', 'mid'], help='write into GENRE/<tier>/ (budget tier art)')
     ap.add_argument('--trim', type=float, default=0.025, help='share of each cell cut off every side')
     a = ap.parse_args()
-    if a.genre not in GENRES: sys.exit(f'genre must be one of {sorted(GENRES)}')
+    by_col = a.genre == 'columns'
+    if not by_col and a.genre not in GENRES: sys.exit(f'genre must be one of {sorted(GENRES)} or "columns"')
     img = Image.open(a.grid).convert('RGB')
     W, H = img.size
-    out = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'posters', a.genre, *(['masterpiece'] if a.masterpiece else []))
-    os.makedirs(out, exist_ok=True)
+    def out_dir(genre):
+        d = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'posters', genre, *(['masterpiece'] if a.masterpiece else []), *([a.tier] if a.tier else []))
+        os.makedirs(d, exist_ok=True)
+        return d
     name = a.name or os.path.splitext(os.path.basename(a.grid))[0]
     xs = runs(img, 'x', a.cols) or [(W * c / a.cols + W / a.cols * a.trim, W * (c + 1) / a.cols - W / a.cols * a.trim) for c in range(a.cols)]
     ys = runs(img, 'y', a.rows) or [(H * r / a.rows + H / a.rows * a.trim, H * (r + 1) / a.rows - H / a.rows * a.trim) for r in range(a.rows)]
     n = 0
+    counts = {}
     for (y0, y1) in ys:
-        for (x0, x1) in xs:
+        for c, (x0, x1) in enumerate(xs):
             # Shave a few pixels so no gutter edge survives.
             cell = img.crop((round(x0) + 4, round(y0) + 4, round(x1) - 4, round(y1) - 4))
             w, h = cell.size
@@ -58,8 +66,10 @@ def main():
             else:              # too tall: crop top and bottom
                 nh = round(w * 3 / 2); cell = cell.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh))
             n += 1
-            cell.resize((400, 600), Image.LANCZOS).save(os.path.join(out, f'{name}-{n:02d}.webp'), quality=82)
-    print(f'{n} posters -> {os.path.normpath(out)}')
+            genre = ORDER[c] if by_col else a.genre
+            counts[genre] = counts.get(genre, 0) + 1
+            cell.resize((400, 600), Image.LANCZOS).save(os.path.join(out_dir(genre), f'{name}-{counts[genre]:02d}.webp'), quality=82)
+    print(f'{n} posters -> {counts}')
 
 if __name__ == '__main__':
     main()

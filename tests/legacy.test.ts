@@ -130,3 +130,13 @@ describe('film titles', () => {
     expect(retitleFilm({ ...f, franchise: undefined }, ' ').ok).toBe(false);
   });
 });
+
+import { posterScale } from '../src/engine/franchise';
+describe('poster art by production size', () => {
+  it('small, mid-size and big budgets use their own poster sets', () => {
+    expect(posterScale(3_000)).toBe('low');
+    expect(posterScale(10_000)).toBe('mid');
+    expect(posterScale(25_000)).toBe('mid');
+    expect(posterScale(60_000)).toBe('high');
+  });
+});

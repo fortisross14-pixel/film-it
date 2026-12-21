@@ -237,7 +237,7 @@ export function franchiseSequel(rng: Rng, fr: Franchise, level: number): Contrac
       you: last?.directorName ? `${last.directorName} made the last one. ${fr.studio.name} wants a new chapter.` : '',
     },
     sequelOf: { filmId: last?.filmId ?? fr.id, franchise: fr.name, number, topicId: fr.topicId, leadActorId: fr.leadActorId },
-    franchiseRef: { id: fr.id, name: fr.name, number, classicId: fr.classicId, artSeed: fr.artSeed, legacy: true },
+    franchiseRef: { id: fr.id, name: fr.name, number, classicId: fr.classicId, artSeed: fr.artSeed, artScale: fr.artScale ?? 'high', legacy: true },
   };
 }
 

@@ -243,7 +243,8 @@ export const TUNING = {
     connectEvery: 7, connectMin: 2, connectMax: 14,
   },
   /** Poster art tier from the premiere: a masterpiece gets its own painting, a flop the plain drawn poster. */
-  posters: { plainBelow: 45 },
+  /** plainBelow: a flop's rating. Budgets ($K) below lowBelow get the small-production poster art, below midBelow the mid-size art. */
+  posters: { plainBelow: 45, lowBelow: 7_000, midBelow: 40_000 },
   /**
    * Flagship projects: a top contract offered to a director with a record (films made) and the
    * studios' trust (confidence). Each has one ambition, worth big bonus points, and gets a

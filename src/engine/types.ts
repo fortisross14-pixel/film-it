@@ -213,11 +213,16 @@ export interface FranchiseRef {
   classicId?: string;
   /** Poster seed of the first film: every installment keeps its look. */
   artSeed?: string;
+  /** Poster art set of the first film (by its budget): every installment keeps it. */
+  artScale?: PosterScale;
   /** Returning from an earlier career: legacy hype at the premiere. */
   legacy?: boolean;
 }
 
 /** One film of a franchise, as the studio remembers it. */
+/** Which painted poster set a film draws from: small, mid-size or big productions. */
+export type PosterScale = 'low' | 'mid' | 'high';
+
 export interface FranchiseFilm {
   filmId: string; title: string; number: number; careerId?: string; directorName?: string;
   grade?: Grade; boxOffice: number; critics: number; audience: number; masterpiece?: boolean;
@@ -231,6 +236,7 @@ export interface Franchise {
   origin: 'classic' | 'masterpiece';
   classicId?: string;
   artSeed: string;
+  artScale?: PosterScale;
   studio: Studio;
   archetype: Archetype;
   secondaryGenre?: GenreId;

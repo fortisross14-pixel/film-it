@@ -9,7 +9,7 @@
 // fanbase (buzz + opening), a bonus for bringing back the original lead, and a little
 // critics fatigue.
 
-import type { Actor, Contract, Film, Franchise, FranchiseRef, Grade, Profile } from './types';
+import type { Actor, Contract, Film, Franchise, FranchiseRef, Grade, PosterScale, Profile } from './types';
 import type { Rng } from './rng';
 import { TUNING } from './tuning';
 import { generateContract } from './contracts';
@@ -81,11 +81,15 @@ export function isMasterpiece(film: Pick<Film, 'grade' | 'results' | 'contract' 
     || r.boxOffice >= effectiveBoxOfficeTarget(film as Film) * M.boxOfficeRatio;
 }
 
+/** The poster art set for a budget ($K): small, mid-size or big productions. */
+export const posterScale = (budget: number): PosterScale =>
+  budget < TUNING.posters.lowBelow ? 'low' : budget < TUNING.posters.midBelow ? 'mid' : 'high';
+
 /** The lasting franchise a delivered film belongs to, if any: its own, or a new one for a masterpiece. */
 export function franchiseOf(film: Film): FranchiseRef | undefined {
   if (film.franchise?.id) return film.franchise as FranchiseRef;
   if (!isMasterpiece(film)) return undefined;
-  return { id: `fr:${film.id}`, name: film.franchise?.name ?? film.title, number: film.franchise?.number ?? 1, artSeed: `${film.id}|${film.poster?.seed ?? ''}` };
+  return { id: `fr:${film.id}`, name: film.franchise?.name ?? film.title, number: film.franchise?.number ?? 1, artSeed: `${film.id}|${film.poster?.seed ?? ''}`, artScale: posterScale(film.contract.budget) };
 }
 
 /** Add a delivered film to the studio's lasting franchises (creating one for a classic or a masterpiece). */
@@ -105,7 +109,7 @@ export function recordFranchise(list: Franchise[], film: Film): Franchise[] {
   }
   const fresh: Franchise = {
     id: ref.id, name: ref.name, genre: film.contract.genre, origin: ref.classicId ? 'classic' : 'masterpiece', classicId: ref.classicId,
-    artSeed: ref.artSeed ?? film.id, studio: film.contract.studio, archetype: film.contract.archetype,
+    artSeed: ref.artSeed ?? film.id, artScale: ref.artScale ?? posterScale(film.contract.budget), studio: film.contract.studio, archetype: film.contract.archetype,
     secondaryGenre: film.contract.secondaryGenre, rating: film.contract.rating, runtime: film.runtime, topicId: film.topicId,
     leadActorId: lead, baseTarget: film.contract.boxOfficeTarget, baseBudget: film.contract.budget, films: [entry],
   };

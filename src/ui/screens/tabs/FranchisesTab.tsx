@@ -11,7 +11,7 @@ export function FranchisesTab() {
     <div className="stack">
       {list.map((fr) => (
         <div key={fr.id} className="card franchise-card">
-          <Poster title={fr.name} genre={fr.genre} seed={fr.id} artSeed={fr.artSeed} width={70} tier={fr.classicId ? 'masterpiece' : 'standard'} classicId={fr.classicId} showTitle={false} />
+          <Poster title={fr.name} genre={fr.genre} seed={fr.id} artSeed={fr.artSeed} scale={fr.artScale ?? 'high'} width={70} tier={fr.classicId ? 'masterpiece' : 'standard'} classicId={fr.classicId} showTitle={false} />
           <div className="stack">
             <strong>{fr.name}</strong>
             <span className="small muted">{fr.origin === 'classic' ? 'Classic' : 'Born from a masterpiece'} · {fr.studio.name} · {money(fr.films.reduce((s, f) => s + f.boxOffice, 0))} in all</span>

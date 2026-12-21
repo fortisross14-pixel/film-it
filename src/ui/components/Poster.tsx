@@ -9,7 +9,8 @@ import { posterArt } from '../posterArt';
 import { posterOf } from '../../engine/marketing';
 import { posterLook, type PosterLook } from '../posterLook';
 import { posterTier, type PosterTier } from '../../engine/premiere';
-import type { Actor, GenreId, PosterDesign, PosterFont, PosterSize, PosterStyle } from '../../engine/types';
+import type { Actor, GenreId, PosterDesign, PosterFont, PosterSize, PosterStyle, PosterScale } from '../../engine/types';
+import { posterScale } from '../../engine/franchise';
 import { createRng } from '../../engine/rng';
 import { Face } from './Face';
 
@@ -70,11 +71,13 @@ function fitTitle(text: string, size: number): { lines: string[]; size: number }
   }
 }
 
-export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits, tier = 'standard', classicId, artSeed, installment = 0 }: {
+export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits, tier = 'standard', classicId, artSeed, installment = 0, scale = 'high' }: {
   title: string; genre: GenreId; seed?: string | number; width?: number; art?: string; showTitle?: boolean;
   design?: Partial<PosterDesign>; credits?: PosterCredits; tier?: PosterTier; classicId?: string;
   /** A franchise's look: every installment uses its first film's painting. */
   artSeed?: string;
+  /** Production size: picks the small, mid-size or big painted poster set. */
+  scale?: PosterScale;
   /** Installment of a franchise (0 = first): each gets its own treatment of the painting. */
   installment?: number;
 }) {
@@ -89,7 +92,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   // Unique per instance: the same poster can be on screen twice (top bar and a panel).
   const id = `g${uid.replace(/[^a-zA-Z0-9]/g, '')}`;
   // A painted background for the genre when the game has some (see posterArt.ts).
-  const painted = posterArt(genre, hash(artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`), tier, classicId);
+  const painted = posterArt(genre, hash(artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`), tier, classicId, scale);
   const lookKey = artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`;
   const look = posterLook(lookKey, installment, !!classicId && installment === 0);
   const font = FONT_FAMILY[design?.titleFont ?? 'epic'];
@@ -227,7 +230,7 @@ export function FilmPoster({ film, width = 200 }: { film: import('../../engine/t
     names: d ? order.filter((r) => r.actor).map((r) => ({ name: r.actor!.name, size: d.billing[r.id] ?? 'hidden' })) : [],
     faces: d ? d.faces.map((id) => film.roles.find((r) => r.id === id)?.actor).filter(Boolean) as Actor[] : [],
   };
-  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} artSeed={film.franchise?.artSeed} width={width} design={d} credits={credits} tier={posterTier(film)} classicId={film.franchise?.classicId} installment={film.franchise?.artSeed ? (film.franchise.number ?? 1) - 1 : 0} />;
+  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} artSeed={film.franchise?.artSeed} width={width} design={d} credits={credits} tier={posterTier(film)} scale={film.franchise?.artScale ?? (film.franchise?.artSeed ? 'high' : posterScale(film.contract.budget))} classicId={film.franchise?.classicId} installment={film.franchise?.artSeed ? (film.franchise.number ?? 1) - 1 : 0} />;
 }
 
 const TONE_FILTER: Record<PosterLook['tone'], JSX.Element | null> = {
