@@ -458,3 +458,29 @@ pool carry-over, pack unlock rules.
 - A shoot gives one take (version `take`): its pace/chemistry/dialogue as numbers, then Keep take or Shoot again. Takes are compared in Edit.
 - The shoot step shows no prediction: set fit, bond, rehearsal, fatigue, pair chemistry and earlier takes as numbers, with Rehearse / Day off / Record.
 - Not yet: going back from Edit to shoot more (the engine has no re-open of shooting).
+
+## Design audit follow-up (done, December 2026)
+
+From an outside game-design audit; the engine stays pure, numbers in `tuning.ts`.
+
+- **Saves** (`save.ts`, `ui/persist.ts`): IndexedDB with a localStorage mirror; finished films are
+  compacted; the backup can no longer block a save (main first, backup best-effort); damaged or
+  unreadable saves go to a recovery screen instead of crashing; export/import; revision numbers stop
+  an older tab from overwriting newer progress; Save & quit waits for a confirmed write.
+- **Fair verdicts** (`grade.ts`, `career.ts`): requirements are essential, major or preferred and cost
+  points instead of whole letters; five-part verdict (commercial, audience, critics, production,
+  contract); a big box office hit can't be graded below D. Studio confidence replaces "one F and
+  you're out": an F loses that studio and two levels, and only confidence under 15 after a D/F ends a
+  career. Cutting a scene that holds a requirement asks first. Director level is snapshotted per film.
+- **Production outlook** (`forecast.ts`): one shared forecast (grade range, budget and schedule,
+  ratings, risks with fixes) used by the top bar and the shooting previews.
+- **Career story** (`reputation.ts`, `data/kinds.ts`): genre mastery (small quality bonus, tailored and
+  landmark briefs), three reputations, career titles with perks (two active), ambitions, contract
+  kinds with a pitch, genre-aware box office targets, a retrospective when a career ends.
+  Starter gear ceilings are softened (`gear.ceilingWeight`); director prices rose to match.
+- **Depth**: production events during shooting (`events.ts`), release plans (`marketing.ts`), actor
+  relationships per career (`franchise.ts`), Web Audio sound with three volume sliders (`ui/audio.ts`).
+- **Visual fixes**: premiere marquee/poster positioning, shooting stage background sizing, long poster
+  titles, painted poster backgrounds (`ui/posterArt.ts`).
+- Balance (30 careers per bot): naive players are no longer fired after one film (was 37%) and
+  average 7.8 films per career (was 2.6); average players finish all 10 films.
