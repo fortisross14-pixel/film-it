@@ -81,7 +81,7 @@ function RoleSheet({ roleId, onApply, onClose, onNext }: {
 }) {
   const p = useProfile();
   const film = p.activeFilm!;
-  const level = p.directors[film.directorId]?.level ?? 1;
+  const level = film.directorLevel ?? p.directors[film.directorId]?.level ?? 1;
   const role = film.roles.find((r) => r.id === roleId)!;
   const state = film.casting[roleId];
   const needs = roleSkillNeeds(film, role);

@@ -5,7 +5,8 @@ import { genreName } from '../../engine/data/genres';
 import { describeBonus, describeHardReq, money } from '../../engine/format';
 import { Calendar, Clapper, Coins } from './Icons';
 import { TUNING } from '../../engine/tuning';
-import { Details, Difficulty, Hint } from './ui';
+import { Details, Difficulty, Hint, SeverityChip } from './ui';
+import { reqSeverity } from '../../engine/grade';
 
 const WEIGHT_LABELS = { boxOffice: 'Box office', public: 'Audience', critics: 'Critics', awards: 'Awards' } as const;
 const strictLabel = (s: number) => (s > 1.2 ? 'strict' : s < 0.9 ? 'lenient' : 'normal');
@@ -58,7 +59,7 @@ export function ContractDetails({ c }: { c: Contract }) {
 
       <section>
         <div className="section-label">Must have</div>
-        <ul className="reqs">{c.hardReqs.map((r, i) => <li key={i}>{describeHardReq(r)}</li>)}</ul>
+        <ul className="reqs">{c.hardReqs.map((r, i) => <li key={i}>{describeHardReq(r)} <SeverityChip severity={reqSeverity(r)} /></li>)}</ul>
       </section>
       <Details label="How it's graded">
       <section>

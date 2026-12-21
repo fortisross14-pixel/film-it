@@ -422,12 +422,23 @@ export interface GradeReport {
   score: number;
   letterBeforeCaps: Grade;
   missedReqs: string[];
+  /** Each missed requirement with its severity and the points it cost (newer films). */
+  reqPenalties?: { text: string; severity: ReqSeverity; points: number }[];
+  /** The film judged on separate axes (newer films). */
+  assessments?: Assessment[];
+  /** A grade raised to the commercial floor (a big hit is never an F). */
+  commercialFloor?: boolean;
   grade: Grade;
   /** Money for the studio ($K) and a talent pack for a good grade. */
   rewards: { fee: number; boxOfficeBonus: number; ratingBonus: number; awardBonus: number; total: number; pack?: TalentPackId };
 }
 
 export type Grade = 'A' | 'B' | 'C' | 'D' | 'F';
+
+export type ReqSeverity = 'essential' | 'major' | 'preferred';
+export type AssessmentKey = 'commercial' | 'audience' | 'critics' | 'production' | 'contract';
+export type AssessmentLevel = 'Outstanding' | 'Good' | 'Satisfactory' | 'Weak' | 'Poor';
+export interface Assessment { key: AssessmentKey; label: string; level: AssessmentLevel; detail: string; /** Share of the studio's verdict (0–1), when it is weighted. */ weight?: number }
 
 export interface Film {
   id: string;
@@ -436,6 +447,8 @@ export interface Film {
   directorId: string;
   /** Display name for credits ("A film by …"). */
   directorName?: string;
+  /** The director's level when the film started: every preview and the final result use it. */
+  directorLevel?: number;
   phase: FilmPhase;
   runtime: number;
   topicId?: string;
@@ -481,7 +494,7 @@ export interface FilmRecord {
 
 /**
  * A career: one run with a director profile, up to 10 films. The level (1–10) climbs with good
- * grades and sets which studios and budgets the board offers. One F ends the career.
+ * grades and sets which studios and budgets the board offers. A run of failures (studio confidence running out) ends it.
  */
 export interface Career {
   id: string;
@@ -491,8 +504,12 @@ export interface Career {
   directorId: string;
   startedAt: number;
   endedAt?: number;
-  /** wrapped = all 10 films made; fired = an F; retired = stopped early. */
+  /** wrapped = all 10 films made; fired = the industry stopped hiring (confidence ran out); retired = stopped early. */
   status: 'active' | 'wrapped' | 'retired' | 'fired';
+  /** Studio confidence 0–100 (older saves: start value). */
+  confidence?: number;
+  /** Studios that stopped working with this director after a flop. */
+  burnedStudios?: string[];
   level: number;
   /** Highest level reached. */
   topLevel: number;

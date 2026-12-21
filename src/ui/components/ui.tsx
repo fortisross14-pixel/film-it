@@ -137,3 +137,10 @@ export function Difficulty({ n }: { n: number }) {
     </span>
   );
 }
+
+/** "Essential" / "Major" / "Preferred": how much a missed contract requirement costs. */
+export function SeverityChip({ severity }: { severity: 'essential' | 'major' | 'preferred' }) {
+  const text = { essential: 'Essential', major: 'Major', preferred: 'Preferred' }[severity];
+  const tip = { essential: 'Missing it costs a lot and caps the grade at C', major: 'Missing it costs a fair share of the studio score', preferred: 'Missing it costs a little' }[severity];
+  return <span className={`sev-chip sev-${severity}`} title={tip}>{text}</span>;
+}

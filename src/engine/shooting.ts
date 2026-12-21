@@ -240,7 +240,7 @@ export function doWeek(p: Profile, action: WeekAction): ShootResult {
   const st = stateOf(film);
   if (st.pending) return fail('Pick a version (or try again) first');
   const week = weeksUsed(film) + 1;
-  const level = p.directors[film.directorId]?.level ?? 1;
+  const level = film.directorLevel ?? p.directors[film.directorId]?.level ?? 1;
   const allIds = film.roles.map((r) => r.id);
   const crew = { label: `Week ${week}: crew`, amount: crewWeekCost(film), phase: 'shooting' as const };
   const base = (next: ShootingState, text: string, ledger = [crew]): ShootResult => ({

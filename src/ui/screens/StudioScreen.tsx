@@ -1,5 +1,5 @@
 // The studio: your permanent progress. Up to 3 careers run side by side; each makes up to
-// 10 films and climbs from level 1 to 10 (an F ends it). Everything careers earn stays here:
+// 10 films and climbs from level 1 to 10 (a run of flops ends it). Everything careers earn stays here:
 // money for the shop (talent packs, directors, sets, topics), the actor roster, and genres
 // that open as careers climb.
 
@@ -127,7 +127,7 @@ function GoalCard() {
           <div className="section-label">
             Goal: level {L.maxLevel} in {L.maxFilms} films
             <Hint>
-              A +2 levels · B +1 · C +1 · D holds · <strong>F ends the career</strong>. A B earns a {TUNING.talentPacks.casting.name}, an A a {TUNING.talentPacks.star.name}.
+              A +2 levels · B +1 · C +1 · D holds · F −2 and that studio stops calling; <strong>only a run of flops ends a career</strong>. A B earns a {TUNING.talentPacks.casting.name}, an A a {TUNING.talentPacks.star.name}.
               What you own sets how good a film can be: buy better directors, sets, actors and upgrades, then aim higher.
             </Hint>
           </div>
@@ -418,7 +418,7 @@ function Leaderboard() {
       <div className="list leaderboard">
         {rows.map((s, i) => {
           const c = s.career;
-          const status = s.running ? 'Running' : c.status === 'fired' ? 'Fired' : c.status === 'wrapped' ? 'Complete' : 'Retired';
+          const status = s.running ? 'Running' : c.status === 'fired' ? 'Out of work' : c.status === 'wrapped' ? 'Complete' : 'Retired';
           return (
             <div key={c.id} className="list-row static lb-row" title={`${legacyTitle(c)} · ${status}`}>
               <span className={`rank rank-${i + 1}`}>{i + 1}</span>

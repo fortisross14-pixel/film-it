@@ -61,15 +61,35 @@ describe('grade', () => {
     expect(late.weeksLate).toBeGreaterThan(0);
     expect(late.score).toBe(Math.round(Math.max(0, onTime.score - late.latePenalty - late.overBudgetPenalty + onTime.overBudgetPenalty)));
   });
-  it('each missed hard requirement caps the grade one letter', () => {
+  it('a missed requirement costs points by severity, not a whole letter', () => {
     const f = premiereProfile().activeFilm!;
     const clean = { ...f, contract: { ...f.contract, hardReqs: [] } };
-    const missing = { ...f, contract: { ...f.contract, hardReqs: [{ kind: 'action' as const, actionId: 'pranks' }, { kind: 'role' as const, roleType: 'comicRelief' as const }] } };
-    const r = results({ publicRating: 100, criticsRating: 100, boxOffice: 1e9, nominations: ['A', 'B', 'C', 'D'], wins: ['A', 'B'] });
-    const g1 = gradeFilm(clean, r), g2 = gradeFilm(missing, r);
+    const major = { ...f, contract: { ...f.contract, hardReqs: [{ kind: 'action' as const, actionId: 'pranks' }, { kind: 'role' as const, roleType: 'comicRelief' as const }] } };
+    const preferred = { ...f, contract: { ...f.contract, hardReqs: [{ kind: 'runtime' as const, target: f.runtime + 40, tolerance: 5 }] } };
+    const r = results({ publicRating: 80, criticsRating: 80, boxOffice: f.contract.boxOfficeTarget });
+    const g1 = gradeFilm(clean, r), g2 = gradeFilm(major, r), g3 = gradeFilm(preferred, r);
     expect(g2.missedReqs).toHaveLength(2);
-    const order = ['A', 'B', 'C', 'D', 'F'];
-    expect(order.indexOf(g2.grade)).toBe(Math.min(4, order.indexOf(g1.grade) + 2));
+    expect(g2.reqPenalties!.every((x) => x.severity === 'major')).toBe(true);
+    expect(g2.score).toBe(g1.score - 2 * TUNING.requirements.penalty.major);
+    expect(g3.score).toBe(g1.score - TUNING.requirements.penalty.preferred);
+    expect(g2.assessments!.find((a) => a.key === 'contract')!.level).toBe('Poor');
+    expect(g3.assessments!.find((a) => a.key === 'contract')!.level).toBe('Good');
+  });
+  it('the audit example: a profitable 6.0 / 68% film that beat its target is not an F', () => {
+    const f = premiereProfile().activeFilm!;
+    for (const archetype of ['blockbuster', 'award', 'crowd', 'indie', 'tightship'] as const) {
+      const c = { ...f, contract: { ...f.contract, archetype, level: 1, weights: levelWeights(archetype, 1), boxOfficeTarget: 4500, deadlineWeeks: 99, budget: 1e6,
+        hardReqs: [{ kind: 'action' as const, actionId: 'pranks' }, { kind: 'role' as const, roleType: 'comicRelief' as const }, { kind: 'runtime' as const, target: f.runtime + 40, tolerance: 5 }] } };
+      const g = gradeFilm(c, results({ publicRating: 60, criticsRating: 68, boxOffice: 8500 }));
+      expect(['A', 'B', 'C', 'D']).toContain(g.grade);
+      expect(g.assessments!.find((a) => a.key === 'commercial')!.level).toBe('Outstanding');
+    }
+  });
+  it('an essential requirement caps the grade', () => {
+    const f = premiereProfile().activeFilm!;
+    const rated = { ...f, contract: { ...f.contract, deadlineWeeks: 99, budget: 1e6, hardReqs: [{ kind: 'maxRating' as const, rating: 'G' as const }] } };
+    const g = gradeFilm(rated, results({ publicRating: 100, criticsRating: 100, boxOffice: 1e9, nominations: ['A', 'B'], wins: ['A'] }));
+    if (g.missedReqs.length) expect(['C', 'D', 'F']).toContain(g.grade);
   });
   it('bonus goals add points', () => {
     const f = premiereProfile().activeFilm!;

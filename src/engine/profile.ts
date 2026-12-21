@@ -51,7 +51,7 @@ export function withRng<T>(p: Profile, fn: (rng: ReturnType<typeof createRng>) =
 export function refreshBoard(p: Profile): Profile {
   if (!p.career) return { ...p, contractBoard: [] };
   const c = p.career;
-  const { profile, value } = withRng(p, (rng) => generateBoard(rng, { level: c.level, lastGrade: c.lastGrade, genres: p.unlocks.genres }));
+  const { profile, value } = withRng(p, (rng) => generateBoard(rng, { level: c.level, lastGrade: c.lastGrade, genres: p.unlocks.genres, avoidStudios: c.burnedStudios }));
   return { ...profile, contractBoard: value };
 }
 
@@ -77,6 +77,7 @@ export function startFilm(p: Profile, contractId: string, directorIdArg?: string
     contract: structuredClone(contract) as Contract,
     directorId,
     directorName: p.career?.name ?? p.name,
+    directorLevel: p.directors[directorId]?.level ?? 1,
     upgrades: [...p.unlocks.upgrades],
     franchise: contract.sequelOf ? { name: contract.sequelOf.franchise, number: contract.sequelOf.number } : undefined,
     phase: 'script',

@@ -299,7 +299,7 @@ function CastStatus({ film }: { film: Film }) {
 function ShootFlow({ initialScene, onApply, onClose }: { initialScene?: string; onApply: (r: ShootResult) => boolean; onClose: () => void }) {
   const p = useProfile();
   const film = p.activeFilm!;
-  const level = p.directors[film.directorId]?.level ?? 1;
+  const level = film.directorLevel ?? p.directors[film.directorId]?.level ?? 1;
   const [sceneId, setSceneId] = useState<string | undefined>(initialScene);
   const scene = film.scenes.find((s) => s.id === sceneId);
   const unlockedSets = SETS.filter((s) => p.unlocks.sets.includes(s.id));

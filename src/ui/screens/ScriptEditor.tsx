@@ -8,7 +8,8 @@ import { AXES, TONES, toneById } from '../../engine/data/tones';
 import { TOPICS } from '../../engine/data/topics';
 import { genreName } from '../../engine/data/genres';
 import { describeBeat, describeHardReq, money, ROLE_TYPE_NAMES } from '../../engine/format';
-import { ActionBar, Details, Hint, Sheet, useToast } from '../components/ui';
+import { ActionBar, Details, Hint, SeverityChip, Sheet, useToast } from '../components/ui';
+import { reqSeverity } from '../../engine/grade';
 import { Monitor, NleTimeline, Panel, timecode, type Track } from '../components/Nle';
 import { ActionBubbles } from '../components/ActionBubbles';
 import { Glyph, Medallion, type GlyphName } from '../components/GameIcons';
@@ -40,7 +41,7 @@ export function ScriptEditor() {
   const { update } = useGame();
   const film = p.activeFilm!;
   const director = directorById(film.directorId);
-  const level = p.directors[film.directorId]?.level ?? 1;
+  const level = film.directorLevel ?? p.directors[film.directorId]?.level ?? 1;
   const [tab, setTab] = useState<ScriptTab>(film.roles.length ? 'scenes' : 'story');
   const [open, setOpen] = useState<string | null>(null);
   const toast = useToast();
@@ -263,11 +264,12 @@ export function Requirements({ reqs }: { reqs: ReturnType<typeof checkRequiremen
   return (
     <div className="card">
       <h3>Must-haves <span className={`tag ${reqs.every((c) => c.status === 'met') ? 'good' : ''}`}>{reqs.filter((c) => c.status === 'met').length}/{reqs.length}</span></h3>
+      {reqs.some((c) => c.status === 'missing') && <p className="small muted">A missed one costs studio score: −{TUNING.requirements.penalty.essential} essential (and caps the grade at C), −{TUNING.requirements.penalty.major} major, −{TUNING.requirements.penalty.preferred} preferred.</p>}
       <ul className="checklist">
         {reqs.filter((c) => c.status !== 'met').map((c, i) => (
           <li key={i} className={c.status}>
             <span className="mark">{c.status === 'missing' ? '✗' : '…'}</span>
-            {describeHardReq(c.req)}
+            {describeHardReq(c.req)} <SeverityChip severity={reqSeverity(c.req)} />
             {c.detail && <span className="muted small"> · {c.detail}</span>}
           </li>
         ))}

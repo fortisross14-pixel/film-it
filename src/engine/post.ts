@@ -3,7 +3,10 @@
 // weights, diminishing returns and overproduction. Edits are free until you finish
 // post; then money and post weeks are charged against the same deadline.
 
-import type { Film, MusicTier, PolishTier, Scene } from './types';
+import type { Film, MusicTier, PolishTier, ReqSeverity, Scene } from './types';
+import { checkRequirements } from './script';
+import { describeHardReq } from './format';
+import { reqPenalty, reqSeverity } from './grade';
 import { TUNING } from './tuning';
 import { actionById } from './data/actions';
 import { directorById } from './data/directors';
@@ -31,6 +34,19 @@ export function chooseTake(film: Film, sceneId: string, takeId: string): PostRes
   const s = film.scenes.find((x) => x.id === sceneId);
   if (!s?.takes.some((t) => t.id === takeId)) return fail('Unknown take');
   return { ok: true, film: replace(film, { ...s, chosenTakeId: takeId }) };
+}
+
+/**
+ * Contract requirements that are met now but would be missed if this scene were cut, with
+ * their severity and what they would cost the studio score. The UI warns before the cut.
+ */
+export function cutRisks(film: Film, sceneId: string): { text: string; severity: ReqSeverity; points: number }[] {
+  const live = (f: Film) => ({ ...f, scenes: f.scenes.filter((s) => !s.cut) });
+  const now = checkRequirements(live(film));
+  const after = checkRequirements(live({ ...film, scenes: film.scenes.map((s) => (s.id === sceneId ? { ...s, cut: true } : s)) }));
+  return after
+    .filter((r, i) => r.status === 'missing' && now[i].status === 'met')
+    .map((r) => ({ text: describeHardReq(r.req), severity: reqSeverity(r.req), points: reqPenalty(r.req) }));
 }
 
 /** Cut a scene (its minutes return to filler) or restore it. */

@@ -63,6 +63,8 @@ export interface GenerateOptions {
   genre?: GenreId;
   /** Genres the board may offer (default: all). */
   genres?: GenreId[];
+  /** Studios that won't make an offer (they stopped working with you). */
+  avoidStudios?: string[];
 }
 
 export function generateContract(rng: Rng, levelArg: number, opts: GenerateOptions = {}): Contract {
@@ -70,8 +72,10 @@ export function generateContract(rng: Rng, levelArg: number, opts: GenerateOptio
   const level = clampLevel(levelArg);
   const studioTier = TUNING.ladder.studioTier[level - 1];
 
-  const studios = STUDIOS.filter((s) => s.tier === studioTier);
-  const studio = rng.pick(studios.length ? studios : STUDIOS.filter((s) => s.tier <= studioTier));
+  const willing = STUDIOS.filter((s) => !opts.avoidStudios?.includes(s.id));
+  const pool = willing.length ? willing : STUDIOS;
+  const studios = pool.filter((s) => s.tier === studioTier);
+  const studio = rng.pick(studios.length ? studios : pool.filter((s) => s.tier <= studioTier).length ? pool.filter((s) => s.tier <= studioTier) : pool);
   const archetype = opts.archetype ?? rng.pick(TUNING.generatorArchetypes);
   const open = opts.genres?.length ? GENRE_IDS.filter((g) => opts.genres!.includes(g)) : GENRE_IDS;
   // Studios lean towards the genres they like.
@@ -159,6 +163,7 @@ export interface BoardOptions {
   level: number;
   lastGrade?: Grade;
   genres?: GenreId[];
+  avoidStudios?: string[];
 }
 
 /**
@@ -172,8 +177,9 @@ export function generateBoard(rng: Rng, o: BoardOptions): Contract[] {
   const usedGenres = new Set<GenreId>();
   const add = (lvl: number, tag: Contract['tag'], locked = false) => {
     // Prefer variety in genre across the board.
-    let c = generateContract(rng, lvl, { genres: o.genres });
-    for (let tries = 0; tries < 5 && usedGenres.has(c.genre); tries++) c = generateContract(rng, lvl, { genres: o.genres });
+    const g = { genres: o.genres, avoidStudios: o.avoidStudios };
+    let c = generateContract(rng, lvl, g);
+    for (let tries = 0; tries < 5 && usedGenres.has(c.genre); tries++) c = generateContract(rng, lvl, g);
     usedGenres.add(c.genre);
     board.push(locked ? { ...c, tag, locked } : { ...c, tag });
   };

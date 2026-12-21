@@ -1,11 +1,14 @@
 // Careers: pick a director profile and climb the ladder (levels 1–10) over up to 10 films.
-// Each grade moves the level: A +2, B +1, C stays, D −1. One F and the career is over.
+// Each grade moves the level (A +2, B +1, C +1, D holds, F −2) and the studios' confidence in
+// the director. A flop costs confidence and that studio stops calling; only a run of
+// failures (confidence below the floor after a D or F) ends a career. Comebacks happen.
 // The fee goes to the studio's money; a B or an A also earns a talent pack. Reaching new
 // levels opens genres for every career.
 
 import type { Career, Film, GenreId, Grade, ParkedCareer, Profile, TalentPackId } from './types';
 import { TUNING } from './tuning';
 import { makeId } from './rng';
+import { effectiveBoxOfficeTarget } from './marketing';
 import { withRng, refreshBoard } from './profile';
 import { grantTalentPack, unlockGenresForLevel } from './progression';
 import { directorById, randomDirectorName } from './data/directors';
@@ -49,7 +52,7 @@ export function startCareer(p: Profile, directorId: string, now = Date.now(), na
   const { profile, value: [id, randomName] } = withRng(p, (rng) => [makeId('career', rng), randomDirectorName(rng)] as const);
   const career: Career = {
     id, name: name?.trim() || randomName, directorId, startedAt: now, status: 'active', level: 1, topLevel: 1, films: 0, earnings: 0,
-    grades: [], nominations: 0, wins: 0, boxOffice: 0, packsEarned: 0,
+    grades: [], nominations: 0, wins: 0, boxOffice: 0, packsEarned: 0, confidence: TUNING.confidence.start, burnedStudios: [],
   };
   const directors = { ...p.directors, [directorId]: { ...(p.directors[directorId] ?? { id: directorId, films: 0 }), id: directorId, level: 1 } };
   return { ok: true, profile: refreshBoard({ ...profile, career, directors }) };
@@ -71,8 +74,14 @@ export const levelAfter = (level: number, grade: Grade) =>
   Math.max(1, Math.min(TUNING.ladder.maxLevel, level + TUNING.ladder.climb[grade]));
 
 export interface FilmOutcome {
-  /** An F: the career is over. */
+  /** The industry stopped hiring this director: the career is over. */
   fired: boolean;
+  confidenceFrom: number;
+  confidenceTo: number;
+  /** Why confidence moved ("A grade +15", "Box office hit +5"…). */
+  confidenceWhy: { text: string; delta: number }[];
+  /** The studio that stopped working with this director after a flop. */
+  burnedStudio?: string;
   /** The 10th film: the career is complete. */
   wrapped: boolean;
   levelFrom: number;
@@ -81,17 +90,43 @@ export interface FilmOutcome {
   pack?: TalentPackId;
 }
 
-/** Called when a film is delivered: move the career up or down the ladder, or end it. */
+export const confidenceOf = (c: Career) => c.confidence ?? TUNING.confidence.start;
+export const confidenceBand = (v: number) => TUNING.confidence.bands.find(([min]) => v >= min)?.[1] ?? 'Out of work';
+
+/** How a delivered film moves the studios' confidence in its director. */
+export function confidenceChange(film: Film): { text: string; delta: number }[] {
+  const C = TUNING.confidence;
+  const grade = (film.grade ?? 'C') as Grade;
+  const out = [{ text: `Studio verdict ${grade}`, delta: C.byGrade[grade] }];
+  const r = film.results;
+  if (r) {
+    const t = effectiveBoxOfficeTarget(film);
+    const target = t > 0 ? r.boxOffice / t : 1;
+    if (target >= C.hitRatio) out.push({ text: 'Box office hit', delta: C.hitBonus });
+    else if (target < C.flopRatio) out.push({ text: 'Box office flop', delta: -C.flopPenalty });
+    if (r.wins.length) out.push({ text: `Award${r.wins.length > 1 ? 's' : ''} won`, delta: C.awardWin * r.wins.length });
+  }
+  return out;
+}
+
+/** Called when a film is delivered: move the career up or down the ladder and its confidence; end it if nobody will hire the director. */
 export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Date.now()): { profile: Profile; outcome: FilmOutcome } {
   const c = p.career;
   const grade = film.grade as Grade;
-  const none: FilmOutcome = { fired: false, wrapped: false, levelFrom: c?.level ?? 1, levelTo: c?.level ?? 1, genresOpened: [] };
+  const C = TUNING.confidence;
+  const none: FilmOutcome = { fired: false, wrapped: false, levelFrom: c?.level ?? 1, levelTo: c?.level ?? 1, genresOpened: [], confidenceFrom: C.start, confidenceTo: C.start, confidenceWhy: [] };
   if (!c) return { profile: p, outcome: none };
-  const fired = grade === 'F';
-  const level = fired ? c.level : levelAfter(c.level, grade);
+  const why = confidenceChange(film);
+  const from = confidenceOf(c);
+  const confidence = Math.max(0, Math.min(100, from + why.reduce((a, x) => a + x.delta, 0)));
+  const fired = (grade === 'F' || grade === 'D') && confidence < C.endBelow;
+  const level = levelAfter(c.level, grade);
+  const burnedStudio = grade === 'F' ? film.contract.studio.id : undefined;
   const pack = film.report?.rewards.pack;
   const career: Career = {
     ...c,
+    confidence,
+    burnedStudios: burnedStudio ? [...new Set([...(c.burnedStudios ?? []), burnedStudio])] : c.burnedStudios ?? [],
     level,
     topLevel: Math.max(c.topLevel ?? c.level, level),
     films: c.films + 1,
@@ -110,7 +145,10 @@ export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Da
   next = g.profile;
   const wrapped = !fired && career.films >= TUNING.ladder.maxFilms;
   next = fired ? endCareer(next, 'fired', now) : wrapped ? endCareer(next, 'wrapped', now) : refreshBoard(next);
-  return { profile: next, outcome: { fired, wrapped, levelFrom: c.level, levelTo: level, genresOpened: g.opened, pack } };
+  return {
+    profile: next,
+    outcome: { fired, wrapped, levelFrom: c.level, levelTo: level, genresOpened: g.opened, pack, confidenceFrom: from, confidenceTo: confidence, confidenceWhy: why, burnedStudio },
+  };
 }
 
 const ORDER: Grade[] = ['A', 'B', 'C', 'D', 'F'];
@@ -121,7 +159,12 @@ export const bestGrade = (c: Career): Grade | undefined =>
 export function legacyTitle(c: Career): string {
   const top = c.topLevel ?? c.level;
   if (c.status === 'fired') return c.films <= 3 ? 'A brief flame' : 'Gone too soon';
-  if (c.status === 'retired' && c.films < TUNING.ladder.maxFilms) return c.films ? 'Left the business early' : 'Never got started';
+  if (c.status === 'retired' && c.films < TUNING.ladder.maxFilms) {
+    if (!c.films) return 'Never got started';
+    const good = c.grades.filter((g) => g === 'A' || g === 'B').length;
+    if (good >= Math.max(2, c.films - 1)) return c.wins ? 'Went out on top, with awards' : 'Went out on top';
+    return 'A short, honest career';
+  }
   if (top >= TUNING.ladder.maxLevel && c.wins >= 3) return 'Hollywood legend';
   if (top >= TUNING.ladder.maxLevel) return 'Blockbuster royalty';
   if (top >= 7) return 'A household name';

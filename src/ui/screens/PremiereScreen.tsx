@@ -10,7 +10,8 @@ import { deliverFilm, runPremiere } from '../../engine/premiere';
 import { effectiveBoxOfficeTarget } from '../../engine/marketing';
 import { TUNING } from '../../engine/tuning';
 import type { Film, Grade, GradeComponent } from '../../engine/types';
-import { careerName, levelAfter } from '../../engine/career';
+import { careerName, confidenceBand, confidenceChange, confidenceOf, levelAfter } from '../../engine/career';
+import { SeverityChip } from '../components/ui';
 import { RECORD_LABEL, newRecords } from '../../engine/records';
 import { genreName } from '../../engine/data/genres';
 
@@ -182,6 +183,18 @@ export function PremiereScreen() {
 
             {shown(5) && (
               <div className="card">
+                {rep.assessments && (
+                  <div className="assess-list" aria-label="How the film did">
+                    {rep.assessments.map((a) => (
+                      <div key={a.key} className="assess">
+                        <span className="a-label">{a.label}</span>
+                        <span className={`a-level lvl-${a.level}`}>{a.level}</span>
+                        <span className="a-detail">{a.detail}{a.weight !== undefined ? ` · ${Math.round(a.weight * 100)}% of this studio's verdict` : ' · lowers the verdict when it slips'}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {rep.commercialFloor && <p className="small good">The box office beat its target by half again: the studio won't call this a flop.</p>}
                 <button className="link" onClick={() => setShowWhy(!showWhy)}>{showWhy ? 'Hide' : `How ${film.contract.studio.name} graded it`}</button>
                 {showWhy && (
                   <>
@@ -194,8 +207,10 @@ export function PremiereScreen() {
                         {rep.bonusPoints > 0 && <tr><td>Bonus goals ({rep.bonusMet.join(', ')})</td><td className="good">+{rep.bonusPoints}</td><td /></tr>}
                         {rep.latePenalty > 0 && <tr><td>{rep.weeksLate} week{rep.weeksLate > 1 ? 's' : ''} late</td><td className="bad">−{rep.latePenalty}</td><td /></tr>}
                         {rep.overBudgetPenalty > 0 && <tr><td>{rep.overBudgetPct}% over budget</td><td className="bad">−{rep.overBudgetPenalty}</td><td /></tr>}
-                        <tr><td><strong>Score</strong></td><td><strong>{rep.score}</strong></td><td className="muted">{rep.letterBeforeCaps}</td></tr>
-                        {rep.missedReqs.map((m) => <tr key={m}><td className="bad">Missed: {m}</td><td className="bad">−1 letter</td><td /></tr>)}
+                        {rep.reqPenalties ? (
+                          rep.reqPenalties.map((m) => <tr key={m.text}><td className="bad">Missed: {m.text} <SeverityChip severity={m.severity} /></td><td className="bad">−{m.points}</td><td /></tr>)
+                        ) : rep.missedReqs.map((m) => <tr key={m}><td className="bad">Missed: {m}</td><td className="bad">−1 letter</td><td /></tr>)}
+                        <tr><td><strong>Final score</strong></td><td><strong>{rep.score}</strong></td><td className="muted">{rep.grade}</td></tr>
                       </tbody>
                     </table>
                     <div className="factor-grid">
@@ -211,10 +226,12 @@ export function PremiereScreen() {
                   if (!res.ok) return setMsg(res.reason);
                   const o = res.outcome;
                   if (o?.genresOpened.length) alert(`New genre${o.genresOpened.length > 1 ? 's' : ''} for every career: ${o.genresOpened.map(genreName).join(', ')}.`);
+                  if (o?.burnedStudio) alert(`${film.contract.studio.name} won't work with ${p.career ? careerName(p.career) : 'you'} again. Other studios are still calling.`);
+                  if (o?.fired) alert(`After this run of failures, no studio will hire ${p.career ? careerName(p.career) : 'this director'}. The career goes to the Hall of fame.`);
                   if (o?.wrapped) alert(`${p.career ? careerName(p.career) : directorById(film.directorId).name} made ${TUNING.ladder.maxFilms} films: the career is complete and goes to the Hall of fame.`);
                   update(() => res.profile);
                 }}>
-                  {film.grade === 'F' ? 'End the career ›' : 'Collect rewards ›'}
+                  {endsCareer(p, film) ? 'End the career ›' : 'Collect rewards ›'}
                 </button>
                 {msg && <p className="bad">{msg}</p>}
               </div>
@@ -239,9 +256,6 @@ function VerdictRewards({ film }: { film: Film }) {
   const rep = film.report!;
   const c = p.career;
   const pack = rep.rewards.pack;
-  if (film.grade === 'F') {
-    return <p className="bad">An F: no fee, and the studios are done with {c ? careerName(c) : directorById(film.directorId).name}. This career ends here{c ? ` after ${c.films + 1} film${c.films ? 's' : ''}` : ''}.</p>;
-  }
   const from = c?.level ?? 1;
   const to = levelAfter(from, film.grade!);
   const last = c && c.films + 1 >= TUNING.ladder.maxFilms;
@@ -249,7 +263,7 @@ function VerdictRewards({ film }: { film: Film }) {
     <div className="stack">
     <table className="table pay-table">
       <tbody>
-        <tr><td>Fee for a {film.grade}</td><td>{money(rep.rewards.fee)}</td></tr>
+        <tr><td>Fee for a {film.grade}</td><td>{film.grade === 'F' ? 'none' : money(rep.rewards.fee)}</td></tr>
         {rep.rewards.boxOfficeBonus > 0 && <tr><td>Box office beat the target</td><td className="good">+{money(rep.rewards.boxOfficeBonus)}</td></tr>}
         {rep.rewards.ratingBonus > 0 && <tr><td>Audience and critics</td><td className="good">+{money(rep.rewards.ratingBonus)}</td></tr>}
         {rep.rewards.awardBonus > 0 && <tr><td>Awards</td><td className="good">+{money(rep.rewards.awardBonus)}</td></tr>}
@@ -259,11 +273,46 @@ function VerdictRewards({ film }: { film: Film }) {
     {newRecords(p, film).length > 0 && (
       <p className="record-badge">🏅 New record: {newRecords(p, film).map((k) => RECORD_LABEL[k].toLowerCase()).join(', ')}!</p>
     )}
+    {c && <ConfidenceChange film={film} />}
     <div className="reward-row">
       {pack && <span>🎁 {TUNING.talentPacks[pack].name}</span>}
       {c && <span>{to > from ? `Level ${from} → ${to} ▲` : to < from ? `Level ${from} → ${to} ▼` : `Stays at level ${from}`}</span>}
       {last && <span>Film {TUNING.ladder.maxFilms} of {TUNING.ladder.maxFilms}: career complete</span>}
     </div>
+    </div>
+  );
+}
+
+/** Confidence after this film, and whether the industry still calls. */
+const confAfter = (p: ReturnType<typeof useProfile>, film: Film) => {
+  const c = p.career!;
+  const from = confidenceOf(c);
+  const why = confidenceChange(film);
+  const to = Math.max(0, Math.min(100, from + why.reduce((a, x) => a + x.delta, 0)));
+  return { from, to, why };
+};
+function endsCareer(p: ReturnType<typeof useProfile>, film: Film) {
+  if (!p.career) return false;
+  const { to } = confAfter(p, film);
+  return (film.grade === 'F' || film.grade === 'D') && to < TUNING.confidence.endBelow;
+}
+
+function ConfidenceChange({ film }: { film: Film }) {
+  const p = useProfile();
+  const { from, to, why } = confAfter(p, film);
+  const name = careerName(p.career!);
+  return (
+    <div className="conf-meter">
+      <span className="small"><strong>Studio confidence</strong> {from} → <strong>{to}</strong> · {confidenceBand(to)}</span>
+      <span className="bar"><span style={{ width: `${to}%` }} /></span>
+      <span className="conf-why">{why.map((w) => <span key={w.text}>{w.text} {w.delta >= 0 ? '+' : ''}{w.delta}</span>)}</span>
+      {endsCareer(p, film) ? (
+        <p className="bad small">Nobody will hire {name} after this run of failures. The career ends here.</p>
+      ) : film.grade === 'F' ? (
+        <p className="small warn">{film.contract.studio.name} is done with {name}, and the next offers will be smaller. Other studios are still calling: a comeback is possible.</p>
+      ) : to < 35 ? (
+        <p className="small warn">{name} is on thin ice: another flop could end the career.</p>
+      ) : null}
     </div>
   );
 }

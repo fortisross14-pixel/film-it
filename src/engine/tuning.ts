@@ -8,7 +8,7 @@ export const TUNING = {
   portraits: { expressiveSkill: 70 },
   /** Minimum final score for each letter grade. */
   gradeThresholds: { A: 90, B: 75, C: 48, D: 34, F: 0 },
-  saveVersion: 8,
+  saveVersion: 9,
 
   contracts: {
     runtimeOptions: [85, 90, 95, 100, 105, 110, 120, 130],
@@ -72,12 +72,12 @@ export const TUNING = {
 
   /**
    * The career ladder. A career makes up to maxFilms films; each grade moves the level
-   * (an F ends the career). The level picks the studio tier and budget tier of the board.
+   * (an F drops two levels). The level picks the studio tier and budget tier of the board.
    */
   ladder: {
     maxLevel: 10,
     maxFilms: 10,
-    climb: { A: 2, B: 1, C: 1, D: 0, F: 0 } satisfies Record<Grade, number>,
+    climb: { A: 2, B: 1, C: 1, D: 0, F: -2 } satisfies Record<Grade, number>,
     /** Index = level − 1. */
     studioTier: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5],
     budgetTier: [0, 0, 1, 1, 2, 2, 3, 3, 4, 4],
@@ -463,6 +463,40 @@ export const TUNING = {
   career: {
     /** Careers that can run side by side. */
     maxCareers: 3,
+  },
+
+  /**
+   * Contract requirements by severity. A missed requirement costs studio-score points (not a
+   * whole letter). Essential ones (age rating) also cap the grade.
+   */
+  requirements: {
+    severity: { runtime: 'preferred', tone: 'major', action: 'major', role: 'major', leadStarPower: 'major', maxRating: 'essential' } as Record<string, 'essential' | 'major' | 'preferred'>,
+    penalty: { essential: 20, major: 7, preferred: 3 },
+    essentialCap: 'C' as Grade,
+  },
+
+  /**
+   * Studio confidence (0–100): how much the industry trusts this director. It replaces the old
+   * rule that one F ended a career. A bad film costs confidence (and the studio that made it
+   * stops calling); only a run of failures ends a career.
+   */
+  confidence: {
+    start: 50,
+    byGrade: { A: 15, B: 9, C: 3, D: -8, F: -18 } satisfies Record<Grade, number>,
+    /** Box office at least this × target: a commercial hit the industry notices. */
+    hitRatio: 1.5,
+    hitBonus: 5,
+    /** Box office under this × target: a flop the trade papers write about. */
+    flopRatio: 0.5,
+    flopPenalty: 4,
+    awardWin: 3,
+    /** After a D or an F with confidence below this, nobody hires the director: the career ends. */
+    endBelow: 15,
+    /** Bands for the UI (lower bound, label). */
+    bands: [[90, 'Preferred director'], [75, 'In demand'], [55, 'Trusted'], [35, 'Under watch'], [15, 'On probation'], [0, 'Out of work']] as [number, string][],
+    /** A big commercial hit is never graded below this. */
+    commercialFloorRatio: 1.5,
+    commercialFloor: 'D' as Grade,
   },
   poster: {
     /** Regenerating the background costs budget × share × 2^n. */

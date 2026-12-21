@@ -18,7 +18,7 @@ const okC = (r: CareerResult | { ok: boolean; profile?: Profile; reason?: string
 };
 const ok = (r: EditResult): Film => { if (!r.ok) throw new Error(r.reason); return r.film; };
 
-const mk = (g: string, pack?: string) => ({ grade: g, report: { rewards: { pack } }, results: { nominations: [], wins: [], boxOffice: 0 } }) as unknown as Film;
+const mk = (g: string, pack?: string, boxOffice = 1000, studio = 's1') => ({ grade: g, report: { rewards: { pack } }, results: { nominations: [], wins: [], boxOffice }, contract: { boxOfficeTarget: 1000, studio: { id: studio } } }) as unknown as Film;
 
 describe('careers', () => {
   it('starts with a profile at level 1 and opens a board', () => {
@@ -75,7 +75,7 @@ describe('careers', () => {
   });
 
   it('climbs the ladder with the grade', () => {
-    expect([levelAfter(1, 'A'), levelAfter(1, 'B'), levelAfter(4, 'C'), levelAfter(4, 'D'), levelAfter(1, 'D'), levelAfter(9, 'A')]).toEqual([3, 2, 5, 4, 1, 10]); // A +2, B +1, C +1, D holds
+    expect([levelAfter(1, 'A'), levelAfter(1, 'B'), levelAfter(4, 'C'), levelAfter(4, 'D'), levelAfter(1, 'D'), levelAfter(9, 'A'), levelAfter(5, 'F'), levelAfter(1, 'F')]).toEqual([3, 2, 5, 4, 1, 10, 3, 1]); // A +2, B +1, C +1, D holds, F −2
     let p = okC(startCareer(newProfile('T', 7), 'starterB', 1));
     let r = recordFilm(p, mk('A', 'star'), 100, 0);
     expect(r.outcome).toMatchObject({ fired: false, wrapped: false, levelFrom: 1, levelTo: 3, genresOpened: ['horror'], pack: 'star' });
@@ -90,15 +90,47 @@ describe('careers', () => {
     expect(r.profile.contractBoard.map((c) => c.tag)).toEqual(['match', 'match', 'safe', 'teaser']);
   });
 
-  it('one F ends the career', () => {
+  it('one F does not end a career: confidence drops and that studio stops calling', () => {
     let p = okC(startCareer(newProfile('T', 7), 'starterB', 1));
     p = recordFilm(p, mk('B', 'casting'), 0, 0).profile;
-    const r = recordFilm(p, mk('F'), 0, 0);
+    p = recordFilm(p, mk('B'), 0, 0).profile;
+    expect(p.career!.level).toBe(3);
+    const r = recordFilm(p, mk('F', undefined, 100, 'flopStudio'), 0, 0);
+    expect(r.outcome.fired).toBe(false);
+    expect(r.outcome.burnedStudio).toBe('flopStudio');
+    expect(r.outcome.confidenceTo).toBeLessThan(r.outcome.confidenceFrom);
+    expect(r.profile.career).toMatchObject({ level: 1, films: 3, burnedStudios: ['flopStudio'] });
+    expect(r.profile.contractBoard.every((c) => c.studio.id !== 'flopStudio')).toBe(true);
+  });
+
+  it('a commercial hit with a poor grade still earns confidence', () => {
+    const p = okC(startCareer(newProfile('T', 7), 'starterB', 1));
+    const hit = recordFilm(p, mk('D', undefined, 2000), 0, 0).outcome;
+    const flop = recordFilm(p, mk('D', undefined, 300), 0, 0).outcome;
+    expect(hit.confidenceTo).toBeGreaterThan(flop.confidenceTo);
+  });
+
+  it('a run of failures ends the career: the industry stops hiring', () => {
+    let p = okC(startCareer(newProfile('T', 7), 'starterB', 1));
+    p = recordFilm(p, mk('B', 'casting'), 0, 0).profile;
+    let r = recordFilm(p, mk('F', undefined, 100), 0, 0);
+    expect(r.outcome.fired).toBe(false);
+    r = recordFilm(r.profile, mk('F', undefined, 100, 's2'), 0, 0);
+    expect(r.outcome.fired).toBe(false);
+    r = recordFilm(r.profile, mk('F', undefined, 100, 's3'), 0, 0);
     expect(r.outcome.fired).toBe(true);
     expect(r.profile.career).toBeUndefined();
-    expect(r.profile.careers[0]).toMatchObject({ status: 'fired', films: 2 });
+    expect(r.profile.careers[0]).toMatchObject({ status: 'fired', films: 4 });
     expect(bestGrade(r.profile.careers[0])).toBe('B');
-    expect(legacyTitle(r.profile.careers[0])).toBe('A brief flame');
+    expect(legacyTitle(r.profile.careers[0])).toBe('Gone too soon');
+  });
+
+  it('a comeback after a flop is possible', () => {
+    let p = okC(startCareer(newProfile('T', 7), 'starterB', 1));
+    p = recordFilm(p, mk('F', undefined, 100), 0, 0).profile;
+    for (let i = 0; i < 3; i++) p = recordFilm(p, mk('A'), 0, 0).profile;
+    expect(p.career!.confidence).toBeGreaterThan(TUNING.confidence.start);
+    expect(p.career!.level).toBeGreaterThanOrEqual(6);
   });
 
   it('wraps after 10 films', () => {

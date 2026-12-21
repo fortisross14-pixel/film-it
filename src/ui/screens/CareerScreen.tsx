@@ -11,7 +11,7 @@ import { Difficulty, Sheet, Stat } from '../components/ui';
 import { directorById } from '../../engine/data/directors';
 import { genreCloseness } from '../../engine/data/genres';
 import { startFilm } from '../../engine/profile';
-import { careerName, parkCareer, retireCareer } from '../../engine/career';
+import { careerName, confidenceBand, confidenceOf, parkCareer, retireCareer } from '../../engine/career';
 import { money } from '../../engine/format';
 import { TUNING } from '../../engine/tuning';
 import type { Contract, DirectorDef } from '../../engine/types';
@@ -130,8 +130,13 @@ function CareerArea() {
       <div className="card">
         <LevelBar level={c.level} />
         <p className="small">
-          Level {c.level} of {L.maxLevel}, film {Math.min(L.maxFilms, c.films + 1)} of {L.maxFilms}. A climbs {L.climb.A}, B climbs {L.climb.B}, C holds, D drops {-L.climb.D}. One F ends the career.
+          Level {c.level} of {L.maxLevel}, film {Math.min(L.maxFilms, c.films + 1)} of {L.maxFilms}. A climbs {L.climb.A}, B and C climb {L.climb.B}, D holds, F drops {-L.climb.F}.
         </p>
+      </div>
+      <div className="card conf-meter">
+        <span><strong>Studio confidence</strong> {confidenceOf(c)} · {confidenceBand(confidenceOf(c))}</span>
+        <span className="bar"><span style={{ width: `${confidenceOf(c)}%` }} /></span>
+        <span className="small muted">Good films and box office hits raise it; flops lower it. A flop also loses you that studio, and only a run of failures ends a career.{(c.burnedStudios?.length ?? 0) > 0 && ` Not calling: ${c.burnedStudios!.length} studio${c.burnedStudios!.length > 1 ? 's' : ''}.`}</span>
       </div>
       <div className="stat-row">
         <Stat label="Films" value={`${c.films}/${L.maxFilms}`} />
@@ -143,10 +148,10 @@ function CareerArea() {
       </div>
       <FilmographyTab careerId={c.id} />
       <button className="danger" onClick={() => {
-        if (!confirm(`Retire ${careerName(c)} now? The career ends and frees its slot. Everything earned stays.`)) return;
+        if (!confirm(`Retire ${careerName(c)} now? The career goes to the Hall of fame with its ${c.films} film${c.films === 1 ? '' : 's'} and frees its slot. Everything earned stays.`)) return;
         const r = retireCareer(p);
         if (r.ok) update(() => r.profile);
-      }}>Retire early</button>
+      }}>Retire {c.films ? 'on your own terms' : 'early'}</button>
     </div>
   );
 }

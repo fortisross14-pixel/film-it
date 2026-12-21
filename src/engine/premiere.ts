@@ -40,10 +40,13 @@ function weighted(film: Film, f: (a: Actor) => number): number {
 export const finalCut = (film: Film): Film => ({ ...film, scenes: film.scenes.filter((s) => !s.cut) });
 
 /** Rating factors 0–100. */
+/** The director's level for this film (snapshot taken when it started; older films: level 1). */
+export const filmLevel = (film: Film) => film.directorLevel ?? 1;
+
 export function ratingFactors(film: Film, history: FilmRecord[] = []): Record<string, number> {
   const cut = finalCut(film);
-  const post = postSummary(film);
-  const live = sceneScores(film);
+  const post = postSummary(film, filmLevel(film));
+  const live = sceneScores(film, filmLevel(film));
   const fxPts = avg(live.map((s) => s.vfx + s.sfx));
   const tones = new Set(cut.scenes.map((s) => s.tone)).size;
   const actions = new Set(cut.scenes.flatMap((s) => s.beats.map((b) => b.actionId))).size;
@@ -72,7 +75,7 @@ function rate(factors: Record<string, number>, weights: Record<string, number>):
 export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = []): FilmResults {
   const T = P();
   const cut = finalCut(film);
-  const post = postSummary(film);
+  const post = postSummary(film, filmLevel(film));
   const factors = ratingFactors(film, history);
   const fx = franchiseEffect(film);
   const fillerShare = post.fillerMinutes / film.runtime;
@@ -165,10 +168,10 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   if (support) contest(`Best Supporting Performance: ${support.r.actor!.name}`, support.v, T.supportAwardThreshold);
   contest('Best Original Script', (film.scriptQuality ?? 0) * 0.6 + criticsRating * 0.4, T.scriptAwardThreshold);
   if (film.music === 'star') {
-    const emo = sceneScores(film).filter((s) => isEmotional(cut.scenes.find((x) => x.id === s.sceneId)!));
+    const emo = sceneScores(film, filmLevel(film)).filter((s) => isEmotional(cut.scenes.find((x) => x.id === s.sceneId)!));
     contest('Best Score', avg(emo.map((s) => s.total)), T.scoreAwardThreshold);
   }
-  const live = sceneScores(film);
+  const live = sceneScores(film, filmLevel(film));
   // Craft awards: the craft itself, but voters also need to rate the film.
   const craft = (points: number) => clamp(points) * (1 - T.craftCriticsWeight) + criticsRating * T.craftCriticsWeight;
   if (TUNING.post.vfxWeight[c.genre] >= 0.5) contest('Best Visual Effects', craft(live.reduce((a, s) => a + s.vfx, 0) * T.fxAwardPerPoint), T.fxAwardThreshold);
@@ -182,9 +185,11 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
 
 /** Roll the premiere: compute results and the grade, stored on the film. */
 export function runPremiere(p: Profile): PremiereResult {
-  const film = p.activeFilm;
-  if (!film || film.phase !== 'premiere') return fail('Not ready for the premiere');
-  if (film.results) return fail('The premiere already happened');
+  const started = p.activeFilm;
+  if (!started || started.phase !== 'premiere') return fail('Not ready for the premiere');
+  if (started.results) return fail('The premiere already happened');
+  // Films started before the level snapshot take the director's level now.
+  const film = started.directorLevel ? started : { ...started, directorLevel: p.directors[started.directorId]?.level ?? 1 };
   const { profile, value: results } = withRng(p, (rng) => computeResults(rng, film, p.filmography));
   const report = gradeFilm(film, results, p.filmography);
   return { ok: true, profile: { ...profile, activeFilm: { ...film, results, report, grade: report.grade, gradeScore: report.score } } };

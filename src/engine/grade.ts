@@ -1,7 +1,7 @@
 // Grade: weighted studio satisfaction, then delivery effects (late / over budget).
 // Hard-requirement caps and the full premiere inputs arrive in Milestone 6.
 
-import type { Contract, ExpectationWeights, Film, FilmRecord, FilmResults, Grade, GradeComponent, GradeReport } from './types';
+import type { Assessment, AssessmentLevel, Contract, ExpectationWeights, Film, FilmRecord, FilmResults, Grade, GradeComponent, GradeReport, HardRequirement, ReqSeverity } from './types';
 import { checkRequirements, spent } from './script';
 import { weeksUsed } from './shooting';
 import { describeBonus, describeHardReq } from './format';
@@ -86,9 +86,44 @@ export function awardPoints(results: Pick<FilmResults, 'nominations' | 'wins'>):
   return results.nominations.length * T.nominationPoints + results.wins.length * T.winPoints;
 }
 
+export const reqSeverity = (r: HardRequirement): ReqSeverity => TUNING.requirements.severity[r.kind] ?? 'major';
+export const SEVERITY_LABEL: Record<ReqSeverity, string> = { essential: 'Essential', major: 'Major', preferred: 'Preferred' };
+export const reqPenalty = (r: HardRequirement) => TUNING.requirements.penalty[reqSeverity(r)];
+
+const level = (x: number, cuts: [number, number, number, number]): AssessmentLevel =>
+  x >= cuts[0] ? 'Outstanding' : x >= cuts[1] ? 'Good' : x >= cuts[2] ? 'Satisfactory' : x >= cuts[3] ? 'Weak' : 'Poor';
+
+/**
+ * The film on five separate axes, so a commercial hit with mediocre reviews reads as exactly
+ * that. The studio's weights say which axes this contract cares about.
+ */
+export function assess(film: Film, results: FilmResults, r: Pick<GradeReport, 'latePenalty' | 'overBudgetPenalty' | 'weeksLate' | 'overBudgetPct'>, missed: { severity: ReqSeverity }[]): Assessment[] {
+  const target = effectiveBoxOfficeTarget(film);
+  const ratio = target > 0 ? results.boxOffice / target : 1;
+  const w = film.contract.weights;
+  const pct = Math.round((ratio - 1) * 100);
+  const delivery = r.latePenalty + r.overBudgetPenalty;
+  const worst = missed.some((m) => m.severity === 'essential') ? 'essential' : missed.some((m) => m.severity === 'major') ? 'major' : missed.length ? 'preferred' : undefined;
+  return [
+    { key: 'commercial', label: 'Commercial performance', level: level(ratio, [1.5, 1.1, 0.9, 0.6]), detail: `${pct >= 0 ? '+' : ''}${pct}% vs the target`, weight: w.boxOffice },
+    { key: 'audience', label: 'Audience reception', level: level(results.publicRating, [85, 72, 58, 45]), detail: `${(results.publicRating / 10).toFixed(1)}/10`, weight: w.public },
+    { key: 'critics', label: 'Critical reception', level: level(results.criticsRating, [85, 72, 58, 45]), detail: `${results.criticsRating}%`, weight: w.critics + w.awards },
+    {
+      key: 'production', label: 'Production management', level: level(-delivery, [0, -3, -10, -25]),
+      detail: delivery === 0 ? 'On time and on budget' : [r.weeksLate > 0 ? `${r.weeksLate} wk late` : '', r.overBudgetPct > 0 ? `${r.overBudgetPct}% over budget` : ''].filter(Boolean).join(' · '),
+    },
+    {
+      key: 'contract', label: 'Contract compliance',
+      level: !worst ? 'Outstanding' : worst === 'preferred' ? 'Good' : worst === 'major' ? (missed.length > 1 ? 'Poor' : 'Weak') : 'Poor',
+      detail: missed.length ? `${missed.length} requirement${missed.length > 1 ? 's' : ''} missed` : 'Every requirement met',
+    },
+  ];
+}
+
 /**
  * Studio verdict: weighted satisfaction (box office, public, critics, awards) + bonus goals,
- * then late / over-budget effects, then each missed hard requirement caps the grade one letter.
+ * then late / over-budget effects, then points off for each missed requirement by severity
+ * (an essential one also caps the grade). A big commercial hit is never graded below D.
  */
 export function gradeFilm(film: Film, results: FilmResults, _history: FilmRecord[] = []): GradeReport {
   const c = film.contract;
@@ -123,15 +158,30 @@ export function gradeFilm(film: Film, results: FilmResults, _history: FilmRecord
   const score = Math.round(d.final);
 
   const cutFilm = { ...film, scenes: film.scenes.filter((s) => !s.cut) };
-  const missedReqs = checkRequirements(cutFilm).filter((r) => r.status !== 'met').map((r) => describeHardReq(r.req));
+  const missed = checkRequirements(cutFilm).filter((r) => r.status !== 'met');
+  const reqPenalties = missed.map((m) => ({ text: describeHardReq(m.req), severity: reqSeverity(m.req), points: reqPenalty(m.req) }));
+  const missedReqs = reqPenalties.map((m) => m.text);
   const letterBeforeCaps = letterFor(score);
-  const grade = LETTERS[Math.min(LETTERS.length - 1, LETTERS.indexOf(letterBeforeCaps) + missedReqs.length)];
+  const finalScore = Math.max(0, score - reqPenalties.reduce((a, m) => a + m.points, 0));
+  let grade = letterFor(finalScore);
+  const R = TUNING.requirements, CF = TUNING.confidence;
+  if (reqPenalties.some((m) => m.severity === 'essential') && LETTERS.indexOf(grade) < LETTERS.indexOf(R.essentialCap)) grade = R.essentialCap;
+  const target = effectiveBoxOfficeTarget(film);
+  let commercialFloor = false;
+  if (target > 0 && results.boxOffice >= target * CF.commercialFloorRatio && LETTERS.indexOf(grade) > LETTERS.indexOf(CF.commercialFloor)) {
+    grade = CF.commercialFloor;
+    commercialFloor = true;
+  }
 
-  const rewards = filmPay(c, grade, results, effectiveBoxOfficeTarget(film));
+  const rewards = filmPay(c, grade, results, target);
+  const delivery = {
+    weeksLate, overBudgetPct: Math.round(overBudgetPct * 10) / 10,
+    latePenalty: Math.round(d.latePenalty * 10) / 10, overBudgetPenalty: Math.round(d.overBudgetPenalty * 10) / 10,
+  };
 
   return {
-    components, satisfaction: Math.round(sat), bonusPoints, bonusMet, weeksLate, overBudgetPct: Math.round(overBudgetPct * 10) / 10,
-    latePenalty: Math.round(d.latePenalty * 10) / 10, overBudgetPenalty: Math.round(d.overBudgetPenalty * 10) / 10,
-    score, letterBeforeCaps, missedReqs, grade, rewards,
+    components, satisfaction: Math.round(sat), bonusPoints, bonusMet, ...delivery,
+    score: finalScore, letterBeforeCaps, missedReqs, reqPenalties, grade, rewards, commercialFloor,
+    assessments: assess(film, results, delivery, reqPenalties),
   };
 }

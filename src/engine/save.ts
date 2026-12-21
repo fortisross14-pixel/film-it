@@ -98,7 +98,22 @@ const MIGRATIONS: Record<number, (d: RawSave) => RawSave> = {
   6: migrateTo7,
   // 8: studio upgrades (agencies, post house, composers, marketing).
   7: (d) => ({ ...d, unlocks: { ...(d.unlocks as object), upgrades: [] } }),
+  // 9: studio confidence replaces "one F ends the career". Running careers get it from their grades so far.
+  8: (d) => {
+    const withConf = (c: Career): Career => ({ ...c, confidence: replayConfidence(c.grades ?? []), burnedStudios: c.burnedStudios ?? [] });
+    return {
+      ...d,
+      career: d.career ? withConf(d.career as Career) : undefined,
+      parked: ((d.parked as Profile['parked']) ?? []).map((x) => ({ ...x, career: withConf(x.career) })),
+    };
+  },
 };
+
+/** Confidence a career would have from its grades alone. */
+export function replayConfidence(grades: Career['grades']): number {
+  const C = TUNING.confidence;
+  return grades.reduce<number>((v, g) => Math.max(0, Math.min(100, v + (C.byGrade[g] ?? 0))), C.start);
+}
 
 type OldCareer = Career & { reputation?: number };
 type OldContract = Contract & { rewards: { fee?: number; credits?: number } };

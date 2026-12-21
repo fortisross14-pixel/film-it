@@ -264,3 +264,21 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 /* Same for every card-like button: taps on its picture or label always press the card. */
 .contract-card > *, .cast-card > *, .career-slot > *, .activity > *, .topic-chip > *, button.list-row > *, .role-token.add > * { pointer-events: none; }
 .title-screen .slot.bare { background: none; border: 0; box-shadow: none; display: grid; place-items: center; }
+
+/* ---- Audit pass: requirement severity, verdict axes, studio confidence ---- */
+.sev-chip { display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .02em; padding: 1px 6px; border-radius: 999px; vertical-align: middle; margin-left: 4px; border: 1px solid currentColor; }
+.sev-essential { color: #9e2f2a; background: #f6dcd8; }
+.sev-major { color: #8a5a12; background: #f6ead0; }
+.sev-preferred { color: #5f6b5a; background: #eaeee6; }
+.warn { color: #8a5a12; }
+.assess-list { display: grid; gap: 6px; margin: 8px 0; }
+.assess { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.035); }
+.assess .a-label { font-weight: 700; }
+.assess .a-level { font-weight: 800; }
+.assess .a-detail { grid-column: 1 / -1; font-size: .82rem; color: #6b5848; }
+.lvl-Outstanding { color: #2f6b3a; } .lvl-Good { color: #3d7a4a; } .lvl-Satisfactory { color: #6b5848; } .lvl-Weak { color: #a0621a; } .lvl-Poor { color: #9e2f2a; }
+.conf-meter { display: grid; gap: 4px; }
+.conf-meter .bar { height: 10px; }
+.conf-meter .bar > span { background: linear-gradient(90deg, #9e2f2a, #d6a23a 45%, #3d7a4a); }
+.conf-why { display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; }
+.conf-why span { padding: 1px 8px; border-radius: 999px; background: rgba(0,0,0,.05); }

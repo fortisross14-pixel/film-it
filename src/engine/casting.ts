@@ -140,7 +140,7 @@ export function drawCards(p: Profile, roleId: string): CastResult {
   const role = film.roles.find((r) => r.id === roleId);
   if (!role) return fail('Unknown role');
   const director = directorById(film.directorId);
-  const level = p.directors[film.directorId]?.level ?? 1;
+  const level = film.directorLevel ?? p.directors[film.directorId]?.level ?? 1;
   const fee = redrawFee(film, roleId, level);
   if (fee > 0 && fee > budgetLeft(film)) return fail('Not enough budget for a redraw');
 

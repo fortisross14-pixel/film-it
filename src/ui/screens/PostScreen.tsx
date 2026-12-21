@@ -16,7 +16,7 @@ import { describeBeat, money } from '../../engine/format';
 import { layout, spent } from '../../engine/script';
 import { METERS, chosenTake, weeksUsed } from '../../engine/shooting';
 import {
-  MUSIC_TIERS, POLISH_TIERS, autoPolish, chooseTake, finishPost, isEmotional, postSummary, sceneScores, setCut, setMusic, setPolish,
+  MUSIC_TIERS, POLISH_TIERS, autoPolish, chooseTake, cutRisks, finishPost, isEmotional, postSummary, sceneScores, setCut, setMusic, setPolish,
   type PolishKind, type PostResult, type SceneScore,
 } from '../../engine/post';
 
@@ -37,7 +37,7 @@ export function PostScreen() {
   const p = useProfile();
   const { update } = useGame();
   const film = p.activeFilm!;
-  const level = p.directors[film.directorId]?.level ?? 1;
+  const level = film.directorLevel ?? p.directors[film.directorId]?.level ?? 1;
   const [tab, setTab] = useState<PostTab>('scenes');
   const [sel, setSel] = useState<string | undefined>(film.scenes.find((x) => !x.cut)?.id);
   const [playing, setPlaying] = useState(false);
@@ -218,7 +218,14 @@ function SceneEdit({
         <span className="small muted"><span className={`tone-dot t-${scene.tone}`} /> {toneById(scene.tone).name}{isEmotional(scene) ? ' · emotional' : ''}</span>
         <div className="row">
           {!scene.cut && <button onClick={() => setPlaying(true)}>▶ Watch</button>}
-          <button className={scene.cut ? '' : 'danger'} onClick={() => onApply(setCut(film, scene.id, !scene.cut))}>{scene.cut ? 'Restore' : 'Cut scene'}</button>
+          <button className={scene.cut ? '' : 'danger'} onClick={() => {
+            if (!scene.cut) {
+              const risks = cutRisks(film, scene.id);
+              if (risks.length && !confirm(`This scene carries part of the contract. Cutting it misses:\n\n${risks.map((r) => `• ${r.text} (${r.severity}: −${r.points} studio score${r.severity === 'essential' ? ', grade capped at C' : ''})`).join('\n')}\n\nCut it anyway?`)) return;
+            }
+            onApply(setCut(film, scene.id, !scene.cut));
+          }}>{scene.cut ? 'Restore' : 'Cut scene'}</button>
+          {!scene.cut && cutRisks(film, scene.id).length > 0 && <p className="small warn">⚠ Holds a contract requirement: {cutRisks(film, scene.id).map((r) => r.text).join(', ')}</p>}
         </div>
       </div>
       {playing && <Playback film={film} scene={scene} score={score} onClose={() => setPlaying(false)} />}
