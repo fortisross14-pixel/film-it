@@ -10,6 +10,8 @@ import { deliverFilm, runPremiere } from '../../engine/premiere';
 import { effectiveBoxOfficeTarget } from '../../engine/marketing';
 import { TUNING } from '../../engine/tuning';
 import type { Film, Grade, GradeComponent } from '../../engine/types';
+import { masteryTier, titleById } from '../../engine/reputation';
+import { showRetroNext } from '../retro';
 import { careerName, confidenceBand, confidenceChange, confidenceOf, levelAfter } from '../../engine/career';
 import { SeverityChip } from '../components/ui';
 import { RECORD_LABEL, newRecords } from '../../engine/records';
@@ -225,10 +227,17 @@ export function PremiereScreen() {
                   const res = deliverFilm(p);
                   if (!res.ok) return setMsg(res.reason);
                   const o = res.outcome;
-                  if (o?.genresOpened.length) alert(`New genre${o.genresOpened.length > 1 ? 's' : ''} for every career: ${o.genresOpened.map(genreName).join(', ')}.`);
-                  if (o?.burnedStudio) alert(`${film.contract.studio.name} won't work with ${p.career ? careerName(p.career) : 'you'} again. Other studios are still calling.`);
-                  if (o?.fired) alert(`After this run of failures, no studio will hire ${p.career ? careerName(p.career) : 'this director'}. The career goes to the Hall of fame.`);
-                  if (o?.wrapped) alert(`${p.career ? careerName(p.career) : directorById(film.directorId).name} made ${TUNING.ladder.maxFilms} films: the career is complete and goes to the Hall of fame.`);
+                  const who = p.career ? careerName(p.career) : directorById(film.directorId).name;
+                  const news: string[] = [];
+                  if (o?.genresOpened.length) news.push(`New genre${o.genresOpened.length > 1 ? 's' : ''} for every career: ${o.genresOpened.map(genreName).join(', ')}.`);
+                  if (o && o.masteryTo > o.masteryFrom && masteryTier(o.masteryTo) !== masteryTier(o.masteryFrom)) news.push(`${who} is now a ${genreName(film.contract.genre)} ${masteryTier(o.masteryTo)}.`);
+                  for (const t of o?.newTitles ?? []) news.push(`New title: ${titleById(t)?.name ?? t}. ${titleById(t)?.perk ?? ''}`);
+                  if (o?.ambitionReached) news.push(`Ambition reached! +${money(TUNING.ambitionReward)} for the studio.`);
+                  if (o?.burnedStudio) news.push(`${film.contract.studio.name} won't work with ${who} again. Other studios are still calling.`);
+                  if (o?.fired) news.push(`After this run of failures, no studio will hire ${who}. The career goes to the Hall of fame.`);
+                  if (o?.wrapped) news.push(`${who} made ${TUNING.ladder.maxFilms} films: the career is complete and goes to the Hall of fame.`);
+                  if (news.length) alert(news.join('\n\n'));
+                  if ((o?.fired || o?.wrapped) && p.career) showRetroNext(p.career.id);
                   update(() => res.profile);
                 }}>
                   {endsCareer(p, film) ? 'End the career ›' : 'Collect rewards ›'}

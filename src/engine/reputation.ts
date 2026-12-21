@@ -184,3 +184,60 @@ export function updateStory(p: Profile, c: Career, film: Film): StoryUpdate {
   }
   return { career: out, newTitles, ambitionReached, masteryFrom: masteryOf(c, film.contract.genre), masteryTo: masteryOf(out, film.contract.genre) };
 }
+
+// ---------------- Career retrospective ----------------
+
+export interface Retrospective {
+  films: Film[];
+  boxOffice: number;
+  critics: number;
+  audience: number;
+  nominations: number;
+  wins: number;
+  best?: Film;
+  worst?: Film;
+  signature?: { genre: GenreId; tier: string; value: number };
+  collaborators: { name: string; films: number }[];
+  titles: string[];
+  ambition?: { name: string; done: boolean };
+  /** 1-based rank among all directors by average grade score, and how many there are. */
+  rank: number;
+  of: number;
+}
+
+/** Everything the end-of-career documentary shows, from the filmography. */
+export function retrospective(p: Profile, c: Career): Retrospective {
+  const films = careerFilms(p, c.id).filter((f) => f.results);
+  const score = (f: Film) => f.gradeScore ?? 0;
+  const sorted = [...films].sort((a, b) => score(b) - score(a));
+  const people = new Map<string, { name: string; films: number }>();
+  for (const f of films) {
+    for (const id of new Set(f.roles.filter((r) => r.actor).map((r) => r.actor!.id))) {
+      const a = f.roles.find((r) => r.actor?.id === id)!.actor!;
+      people.set(id, { name: a.name, films: (people.get(id)?.films ?? 0) + 1 });
+    }
+  }
+  const sig = topGenres(c)[0];
+  const all = [...p.careers, ...(p.career ? [p.career] : []), ...(p.parked ?? []).map((x) => x.career)]
+    .filter((x, i, xs) => xs.findIndex((y) => y.id === x.id) === i)
+    .map((x) => ({ id: x.id, s: avg(careerFilms(p, x.id).filter((f) => f.results).map(score)), n: careerFilms(p, x.id).length }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.s - a.s);
+  const amb = ambitionById(c.ambition);
+  return {
+    films,
+    boxOffice: films.reduce((a, f) => a + f.results!.boxOffice, 0),
+    critics: Math.round(avg(films.map((f) => f.results!.criticsRating))),
+    audience: Math.round(avg(films.map((f) => f.results!.publicRating))),
+    nominations: films.reduce((a, f) => a + f.results!.nominations.length, 0),
+    wins: films.reduce((a, f) => a + f.results!.wins.length, 0),
+    best: sorted[0],
+    worst: sorted.length > 1 ? sorted[sorted.length - 1] : undefined,
+    signature: sig ? { genre: sig.g, tier: masteryTier(sig.v), value: sig.v } : undefined,
+    collaborators: [...people.values()].filter((x) => x.films > 1).sort((a, b) => b.films - a.films).slice(0, 3),
+    titles: (c.titles ?? []).map((t) => titleById(t)?.name ?? t),
+    ambition: amb ? { name: amb.name, done: !!c.ambitionDone } : undefined,
+    rank: Math.max(1, all.findIndex((x) => x.id === c.id) + 1),
+    of: Math.max(1, all.length),
+  };
+}

@@ -17,6 +17,9 @@ import { TUNING } from '../../engine/tuning';
 import type { Contract, DirectorDef } from '../../engine/types';
 import { FilmographyTab } from './tabs/FilmographyTab';
 import { LevelBar, MoneyPill } from './StudioScreen';
+import { StoryCard } from '../components/CareerStory';
+import { showRetroNext } from '../retro';
+import { kindById } from '../../engine/data/kinds';
 
 type Area = 'contracts' | 'career';
 
@@ -67,7 +70,7 @@ function ContractList({ d }: { d: DirectorDef }) {
       <div className="contract-grid">
         {p.contractBoard.map((x) => {
           const fit = genreFit(d, x);
-          const badge = x.sequelOf ? `Sequel #${x.sequelOf.number}` : x.tag === 'stretch' ? '▲ Stretch' : x.tag === 'safe' ? '▼ Safer' : undefined;
+          const badge = x.sequelOf ? `Sequel #${x.sequelOf.number}` : x.tag === 'landmark' ? '★ Landmark' : x.tag === 'tailored' ? '✦ Made for you' : x.tag === 'stretch' ? '▲ Stretch' : x.tag === 'safe' ? '▼ Safer' : undefined;
           return (
             <button key={x.id} className={`contract-card ${x.locked ? 'locked' : ''}`} onClick={() => setOpen(x)}>
               <span className="cc-poster">
@@ -79,6 +82,7 @@ function ContractList({ d }: { d: DirectorDef }) {
               <span className="cc-body">
                 <GenreBadge c={x} />
                 <span className="cc-studio">{x.studio.name}</span>
+                {!x.locked && kindById(x.kind) && <span className="small muted cc-kind">{kindById(x.kind)!.name}</span>}
                 {x.locked ? <span className="small muted">{x.studio.name} · {money(x.budget)}</span> : <ContractFacts c={x} />}
                 {!x.locked && (
                   <span className="cc-foot">
@@ -108,6 +112,13 @@ function ContractList({ d }: { d: DirectorDef }) {
             <Poster title={open.title ?? contractGenre(open)} genre={open.genre} seed={open.id} width={120} />
             <div className="stack">
               {open.sequelOf && <p className="sequel-badge">Sequel to “{open.sequelOf.franchise}”: built-in fans, tougher critics.</p>}
+              {open.pitch && !open.locked && (
+                <div className="pitch">
+                  {kindById(open.kind) && <span className="kicker">{kindById(open.kind)!.name} · {kindById(open.kind)!.effect}</span>}
+                  <p className="small">{open.pitch.why}</p>
+                  {open.pitch.you && <p className="small muted">{open.pitch.you}</p>}
+                </div>
+              )}
               <p className={`small ${genreFit(d, open).tone ?? ''}`}>{d.name}: {genreFit(d, open).text}</p>
             </div>
           </div>
@@ -138,6 +149,7 @@ function CareerArea() {
         <span className="bar"><span style={{ width: `${confidenceOf(c)}%` }} /></span>
         <span className="small muted">Good films and box office hits raise it; flops lower it. A flop also loses you that studio, and only a run of failures ends a career.{(c.burnedStudios?.length ?? 0) > 0 && ` Not calling: ${c.burnedStudios!.length} studio${c.burnedStudios!.length > 1 ? 's' : ''}.`}</span>
       </div>
+      <StoryCard c={c} />
       <div className="stat-row">
         <Stat label="Films" value={`${c.films}/${L.maxFilms}`} />
         <Stat label="Best level" value={c.topLevel} />
@@ -150,7 +162,7 @@ function CareerArea() {
       <button className="danger" onClick={() => {
         if (!confirm(`Retire ${careerName(c)} now? The career goes to the Hall of fame with its ${c.films} film${c.films === 1 ? '' : 's'} and frees its slot. Everything earned stays.`)) return;
         const r = retireCareer(p);
-        if (r.ok) update(() => r.profile);
+        if (r.ok) { showRetroNext(c.id); update(() => r.profile); }
       }}>Retire {c.films ? 'on your own terms' : 'early'}</button>
     </div>
   );

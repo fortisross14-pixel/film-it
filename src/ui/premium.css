@@ -304,3 +304,20 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .take-forecast { display: grid; gap: 4px; margin: 10px 0; }
 .tf-range { font-family: 'Cinzel', serif; font-size: 1.8rem; line-height: 1.1; }
 .factor-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+
+/* ---- Career story ---- */
+.story { gap: 6px; }
+.story-meter { display: grid; grid-template-columns: minmax(110px, 220px) 1fr 32px; align-items: center; gap: 8px; }
+.story-meter .bar { height: 8px; }
+.title-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.title-chip { display: grid; text-align: left; gap: 2px; padding: 6px 10px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; min-height: 44px; }
+.title-chip.on { border-style: solid; border-color: #b8892b; background: rgba(214, 162, 58, .14); }
+.ambition-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.pitch { border-left: 3px solid #b8892b; padding: 2px 0 2px 10px; display: grid; gap: 2px; }
+.pitch p { margin: 0; }
+.cc-kind { display: block; }
+.retro-ending { font-size: 1.15rem; font-style: italic; margin: 0 0 8px; }
+.retro-posters { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.retro-poster { display: grid; justify-items: center; gap: 2px; flex: 0 0 auto; scroll-snap-align: start; }
+.retro-list { display: grid; gap: 4px; padding-left: 18px; }
+.lb-row { width: 100%; text-align: left; font: inherit; cursor: pointer; }

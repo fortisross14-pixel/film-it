@@ -28,6 +28,9 @@ import { SetCatalogueTab } from './tabs/SetCatalogueTab';
 import { TopicPacksTab } from './tabs/TopicPacksTab';
 import { FilmographyTab } from './tabs/FilmographyTab';
 import { TrophyRoomTab } from './tabs/TrophyRoomTab';
+import { AmbitionPicker, RetrospectiveSheet } from '../components/CareerStory';
+import { takeRetro } from '../retro';
+import type { Career } from '../../engine/types';
 
 type Area = 'careers' | 'talent' | 'shop' | 'hall';
 const AREA_TITLE: Record<Area, string> = { careers: 'Your directors', talent: 'Actors', shop: 'Shop', hall: 'Hall of fame' };
@@ -46,6 +49,10 @@ export const MoneyPill = ({ p }: { p: Profile }) => (
 export function StudioScreen() {
   const p = useProfile();
   const [area, setArea] = useState<Area>('careers');
+  const [retro, setRetro] = useState<Career | undefined>(() => {
+    const id = takeRetro();
+    return id ? p.careers.find((c) => c.id === id) : undefined;
+  });
   const unopened = PACK_IDS.reduce((a, id) => a + (p.talentPacks[id] ?? 0), 0);
   const nav: NavItem[] = [
     { id: 'careers', label: 'Directors', icon: <Home size={22} /> },
@@ -59,6 +66,7 @@ export function StudioScreen() {
       {area === 'talent' && <TalentArea />}
       {area === 'shop' && <ShopArea />}
       {area === 'hall' && <HallArea />}
+      {retro && <RetrospectiveSheet c={retro} onClose={() => setRetro(undefined)} />}
     </Shell>
   );
 }
@@ -169,6 +177,7 @@ function NewCareerSheet({ onClose, onShop }: { onClose: () => void; onShop: () =
   const [pick, setPick] = useState<string | null>(owned.find((d) => !busy.has(d.id))?.id ?? null);
   const [msg, setMsg] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [ambition, setAmbition] = useState<string | undefined>();
   return (
     <Sheet
       title="New director" kicker="Studios will call" onClose={onClose}
@@ -176,7 +185,7 @@ function NewCareerSheet({ onClose, onShop }: { onClose: () => void; onShop: () =
         <>
           <button onClick={onShop}>More directors</button>
           <button className="primary" disabled={!pick} onClick={() => {
-            const r = startCareer(p, pick!, Date.now(), name);
+            const r = startCareer(p, pick!, Date.now(), name, ambition);
             if (r.ok) update(() => r.profile);
             else setMsg(r.reason);
           }}>Start career ▶</button>
@@ -199,6 +208,7 @@ function NewCareerSheet({ onClose, onShop }: { onClose: () => void; onShop: () =
           </button>
         ))}
       </div>
+      <AmbitionPicker value={ambition} onChange={setAmbition} />
       {msg && <p className="bad">{msg}</p>}
     </Sheet>
   );
@@ -411,6 +421,7 @@ function Leaderboard() {
   const p = useProfile();
   const [key, setKey] = useState<RankKey>('critics');
   const rows = rankDirectors(p, key);
+  const [open, setOpen] = useState<Career | undefined>();
   if (!rows.length) return <p className="muted empty">Your directors show up here after their first film.</p>;
   return (
     <div className="stack">
@@ -420,7 +431,7 @@ function Leaderboard() {
           const c = s.career;
           const status = s.running ? 'Running' : c.status === 'fired' ? 'Out of work' : c.status === 'wrapped' ? 'Complete' : 'Retired';
           return (
-            <div key={c.id} className="list-row static lb-row" title={`${legacyTitle(c)} · ${status}`}>
+            <button key={c.id} className="list-row lb-row" title={`${legacyTitle(c)} · ${status}`} onClick={() => setOpen(c)}>
               <span className={`rank rank-${i + 1}`}>{i + 1}</span>
               <span className="list-main">
                 <strong>{careerName(c)}{s.running && <span className="tag lb-live">live</span>}</strong>
@@ -433,10 +444,11 @@ function Leaderboard() {
                 {key === 'boxOffice' && <><Ticket size={18} /> {money(s.boxOffice)}</>}
                 {key === 'level' && <>Lv {s.topLevel}</>}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>
+      {open && <RetrospectiveSheet c={open} onClose={() => setOpen(undefined)} />}
     </div>
   );
 }
