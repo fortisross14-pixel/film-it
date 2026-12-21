@@ -1,7 +1,6 @@
-// Script phase. You define the characters, then build 3–7 scenes. Each scene has a
+// Script phase. You define the characters, then write one key scene per act. Each scene has a
 // duration, a tone and a few action beats ("Villain · fights and wins · To: Main").
-// Scenes are ordered on the timeline; filler fills the rest of the runtime and is
-// spread evenly between them. All functions are pure and return a new Film.
+// A scene slides within its act on the timeline; the screenwriter fills the rest of the runtime. All functions are pure and return a new Film.
 
 import { currentWriter, fullScriptStale, scriptScore, writeFullScript, writerChoice } from './screenplay';
 import type {
@@ -14,6 +13,7 @@ import { topicById } from './data/topics';
 import { ratingIndex } from './data/genres';
 import { affinityBonus, specialtyScale } from './director';
 import { scriptCeiling, underCeiling } from './ceilings';
+import { characterReport, charactersScore } from './characters';
 import { ROLE_TYPE_NAMES } from './format';
 
 export type EditResult = { ok: true; film: Film } | { ok: false; reason: string };
@@ -58,17 +58,26 @@ export const realMinutes = (film: Film) => film.scenes.reduce((a, s) => a + scen
 export const fillerMinutes = (film: Film) => Math.max(0, film.runtime - realMinutes(film));
 export const fillerShare = (film: Film) => (film.runtime ? fillerMinutes(film) / film.runtime : 1);
 
+export type Act = 1 | 2 | 3;
+
 export interface SlotLayout {
   sceneId: string;
   start: number;
   minutes: number;
-  act: 1 | 2 | 3;
+  act: Act;
 }
 
-const actOf = (start: number, minutes: number, runtime: number): 1 | 2 | 3 => {
+export const actOf = (start: number, minutes: number, runtime: number): Act => {
   const mid = (start + minutes / 2) / runtime;
-  return mid < 0.25 ? 1 : mid < 0.75 ? 2 : 3;
+  return mid < S().actBreaks[0] ? 1 : mid < S().actBreaks[1] ? 2 : 3;
 };
+
+/** Start minute inside an act: as close as possible to `want`, or centred. */
+function startIn(runtime: number, act: Act, minutes: number, want?: number): number {
+  const [b1, b2] = S().actBreaks.map((x) => Math.round(x * runtime));
+  const [from, to] = act === 1 ? [0, b1] : act === 2 ? [b1, b2] : [b2, runtime];
+  return Math.max(0, Math.min(Math.max(want ?? Math.round((from + to - minutes) / 2), from), to - minutes));
+}
 
 /**
  * Normalise scene positions: scenes without a start are spread evenly; then every scene
@@ -110,27 +119,15 @@ export function layout(film: Film): SlotLayout[] {
   });
 }
 
-/** Free [start, end) stretches of filler on the timeline. */
-export function freeGaps(film: Film, ignoreId?: string): [number, number][] {
-  const out: [number, number][] = [];
-  let cursor = 0;
-  for (const s of pack(film).scenes) {
-    if (s.id === ignoreId) continue;
-    if (s.startMin! > cursor) out.push([cursor, s.startMin!]);
-    cursor = Math.max(cursor, s.startMin! + sceneMinutes(s.duration, film.runtime));
-  }
-  if (cursor < film.runtime) out.push([cursor, film.runtime]);
-  return out;
-}
-
 export function setRuntime(film: Film, minutes: number): EditResult {
   const m = Math.round(minutes);
   if (!Number.isFinite(m) || m < S().minRuntime || m > S().maxRuntime) return fail(`Runtime must be ${S().minRuntime}–${S().maxRuntime} min`);
   const next = { ...film, runtime: m };
   if (realMinutes(next) > m) return fail('Scenes would be longer than the runtime');
-  // Keep scenes at the same relative place in the film.
+  // Keep scenes at the same relative place in the film, each in its act.
   const scale = m / film.runtime;
-  return { ok: true, film: pack({ ...next, scenes: pack(film).scenes.map((s) => ({ ...s, startMin: Math.round(s.startMin! * scale) })) }) };
+  const act = new Map(layout(film).map((l) => [l.sceneId, l.act]));
+  return { ok: true, film: pack({ ...next, scenes: pack(film).scenes.map((s) => ({ ...s, startMin: startIn(m, act.get(s.id)!, sceneMinutes(s.duration, m), Math.round(s.startMin! * scale)) })) }) };
 }
 
 // ---------------- Characters ----------------
@@ -187,8 +184,17 @@ export function setTopic(film: Film, topicId: string | undefined, unlockedTopics
 
 // ---------------- Scenes ----------------
 
-export function addScene(film: Film, init: Partial<Pick<Scene, 'duration' | 'tone'>> = {}): EditResult & { sceneId?: string } {
-  if (film.scenes.length >= S().maxScenes) return fail(`At most ${S().maxScenes} key scenes`);
+/** Acts that already have their key scene. */
+export const usedActs = (film: Film) => new Set(layout(film).map((l) => l.act));
+export const ACTS = [1, 2, 3] as const;
+export const ACT_NAMES = { 1: 'Act I', 2: 'Act II', 3: 'Act III' } as const;
+
+/** Write an act's key scene (the first act without one by default). It lands in the middle of its act. */
+export function addScene(film: Film, init: Partial<Pick<Scene, 'duration' | 'tone'>> & { act?: Act } = {}): EditResult & { sceneId?: string } {
+  const used = usedActs(film);
+  if (film.scenes.length >= S().maxScenes) return fail('One key scene per act: all three are written');
+  const act = init.act ?? ACTS.find((a) => !used.has(a))!;
+  if (!act || used.has(act)) return fail(`${ACT_NAMES[act ?? 3]} already has its key scene`);
   const scene: Scene = {
     id: nextId('scene', film.scenes.map((s) => s.id)),
     duration: init.duration ?? 'medium',
@@ -199,14 +205,7 @@ export function addScene(film: Film, init: Partial<Pick<Scene, 'duration' | 'ton
     vfx: 'none',
     sfx: 'none',
   };
-  if (realMinutes({ ...film, scenes: [...film.scenes, scene] }) > film.runtime) return fail('Not enough runtime left for another key scene');
-  // Append after the last scene with a small gap (drag it anywhere afterwards).
-  const minutes = sceneMinutes(scene.duration, film.runtime);
-  const packed = pack(film).scenes;
-  const last = packed[packed.length - 1];
-  const lastEnd = last ? last.startMin! + sceneMinutes(last.duration, film.runtime) : 0;
-  const margin = Math.round(film.runtime * S().newSceneGap);
-  scene.startMin = Math.min(lastEnd + margin, film.runtime - minutes);
+  scene.startMin = startIn(film.runtime, act, sceneMinutes(scene.duration, film.runtime));
   return { ok: true, film: pack({ ...film, scenes: [...film.scenes, scene] }), sceneId: scene.id };
 }
 
@@ -214,7 +213,10 @@ export function updateScene(film: Film, sceneId: string, patch: Partial<Pick<Sce
   const s = film.scenes.find((x) => x.id === sceneId);
   if (!s) return fail('Unknown scene');
   if (patch.others?.some((id) => !film.roles.some((r) => r.id === id))) return fail('Unknown role');
-  const next = replaceScene(film, { ...s, ...patch });
+  const slot = layout(film).find((l) => l.sceneId === sceneId)!;
+  const minutes = sceneMinutes(patch.duration ?? s.duration, film.runtime);
+  const startMin = minutes === slot.minutes ? slot.start : startIn(film.runtime, slot.act, minutes, Math.round(slot.start + (slot.minutes - minutes) / 2));
+  const next = replaceScene(film, { ...s, ...patch, startMin });
   if (realMinutes(next) > film.runtime) return fail('Scenes would be longer than the runtime');
   return { ok: true, film: pack(next) };
 }
@@ -224,39 +226,43 @@ export function removeScene(film: Film, sceneId: string): EditResult {
   return { ok: true, film: { ...film, scenes: film.scenes.filter((s) => s.id !== sceneId) } };
 }
 
-/** Move a scene earlier (-1) or later (+1): it swaps places with its neighbour. */
-export function moveScene(film: Film, sceneId: string, delta: number): EditResult {
-  const scenes = pack(film).scenes;
-  const i = scenes.findIndex((s) => s.id === sceneId);
-  if (i < 0) return fail('Unknown scene');
-  const j = i + delta;
-  if (j < 0 || j >= scenes.length) return fail('Cannot move further');
-  const [a, b] = [scenes[Math.min(i, j)], scenes[Math.max(i, j)]];
-  const bStart = a.startMin!;
-  const aStart = bStart + sceneMinutes(b.duration, film.runtime) + (b.startMin! - a.startMin! - sceneMinutes(a.duration, film.runtime));
-  const swapped = scenes.map((s) => (s.id === a.id ? { ...s, startMin: aStart } : s.id === b.id ? { ...s, startMin: bStart } : s));
-  return { ok: true, film: pack({ ...film, scenes: swapped }) };
+/** Move a key scene to another act. If that act has one, they swap. */
+export function moveToAct(film: Film, sceneId: string, act: Act): EditResult {
+  const slots = layout(film);
+  const mine = slots.find((x) => x.sceneId === sceneId);
+  if (!mine) return fail('Unknown scene');
+  if (mine.act === act) return { ok: true, film };
+  const at = new Map<string, Act>([[sceneId, act]]);
+  for (const x of slots) if (x.act === act) at.set(x.sceneId, mine.act);
+  return {
+    ok: true,
+    film: pack({
+      ...film,
+      scenes: pack(film).scenes.map((s) => (at.has(s.id) ? { ...s, startMin: startIn(film.runtime, at.get(s.id)!, sceneMinutes(s.duration, film.runtime)) } : s)),
+    }),
+  };
 }
 
-/**
- * Drag and drop: place a scene to start at a minute (snapped). If it would overlap another
- * scene it goes to the nearest free spot that fits.
- */
+/** Move a scene an act earlier (-1) or later (+1). */
+export function moveScene(film: Film, sceneId: string, delta: number): EditResult {
+  const mine = layout(film).find((x) => x.sceneId === sceneId);
+  if (!mine) return fail('Unknown scene');
+  const act = mine.act + delta;
+  if (act < 1 || act > 3) return fail('Cannot move further');
+  return moveToAct(film, sceneId, act as Act);
+}
+
+/** Drag and drop: a scene slides within its act; dropped in another act it moves (or swaps) there. */
 export function placeScene(film: Film, sceneId: string, minute: number): EditResult {
   const packed = pack(film);
   const s = packed.scenes.find((x) => x.id === sceneId);
   if (!s) return fail('Unknown scene');
   const minutes = sceneMinutes(s.duration, film.runtime);
   const want = Math.max(0, Math.min(film.runtime - minutes, Math.round(minute)));
-  const fits = (start: number) => freeGaps(packed, sceneId).some(([a, b]) => start >= a && start + minutes <= b);
-  for (let d = 0; d <= film.runtime; d++) {
-    for (const start of [want - d, want + d]) {
-      if (start >= 0 && start + minutes <= film.runtime && fits(start)) {
-        return { ok: true, film: pack(replaceScene(packed, { ...s, startMin: start })) };
-      }
-    }
-  }
-  return fail('No free space for that scene');
+  const act = layout(film).find((x) => x.sceneId === sceneId)!.act;
+  const to = actOf(want, minutes, film.runtime);
+  if (to !== act) return moveToAct(film, sceneId, to);
+  return { ok: true, film: pack(replaceScene(packed, { ...s, startMin: startIn(film.runtime, act, minutes, want) })) };
 }
 
 // ---------------- Beats ----------------
@@ -445,14 +451,14 @@ export function scriptQuality(film: Film, director?: DirectorDef, level = 1): Qu
     if (main && participants(scenes[0]).includes(main.id)) structure += T.openingWithMain;
     else notes.push('Open with your main character');
     if (sceneHasClimax(scenes[scenes.length - 1])) structure += T.climaxEnding;
-    else notes.push('The last scene needs a climax action');
+    else notes.push('Act III needs a climax action (★)');
     const half = Math.floor(scenes.length / 2);
     const early = scenes.slice(0, half).reduce((a, s) => a + sceneImpact(s), 0) / Math.max(1, half);
     const late = scenes.slice(half).reduce((a, s) => a + sceneImpact(s), 0) / Math.max(1, scenes.length - half);
     if (late >= early) structure += T.escalation;
     else notes.push('The story loses steam: put bigger moments later');
     const tones = new Set(scenes.map((s) => s.tone)).size;
-    structure += tones >= 3 ? T.toneVariety : tones === 2 ? T.toneVariety / 2 : 0;
+    structure += tones >= 3 ? T.toneVariety : tones === 2 ? T.toneVariety * T.twoTones : 0;
     if (tones < 2 && scenes.length > 1) notes.push('Every scene has the same tone');
   }
 
@@ -486,21 +492,27 @@ export function scriptQuality(film: Film, director?: DirectorDef, level = 1): Qu
       notes.push(note);
     }
   }
-  characters = clamp(characters);
+  // Who they are: personality, arc and tie to the hero, paid off in the key scenes.
+  for (const r of film.roles) {
+    const c = characterReport(film, r);
+    if (c.flat) notes.push(`${r.name} is flat: give them a personality and an arc`);
+    else for (const x of c.checks) if (!x.done && x.key === 'arc') notes.push(`${r.name}'s arc is not paid off yet`);
+  }
+  characters = clamp(characters) * (1 - T.personaShare) + (main ? charactersScore(film) : 0) * T.personaShare;
 
   // Coherence: actions that sit naturally in the scene's tone.
   const allBeats = scenes.flatMap((s) => s.beats.map((b) => ({ s, a: actionById(b.actionId) })));
   const coherence = allBeats.length ? (allBeats.filter(({ s, a }) => a.tones.includes(s.tone)).length / allBeats.length) * 100 : 0;
   if (allBeats.length && coherence < 60) notes.push('Some actions clash with their scene tone');
 
-  // Pacing: scene count (4–5 ideal) and coverage of the runtime vs filler.
+  // Pacing: all three acts have their scene, and how much of the runtime they carry.
   const share = 1 - fillerShare(film);
   const coverage = share <= T.coverageKnee
     ? (share / T.coverageKnee) * T.coverageKneeScore
     : T.coverageKneeScore + ((share - T.coverageKnee) / (1 - T.coverageKnee)) * (100 - T.coverageKneeScore);
   const countScore = T.sceneCountScore[Math.min(scenes.length, T.sceneCountScore.length - 1)];
   const pacing = (coverage + countScore) / 2;
-  if (share < 0.6 && scenes.length) notes.push(`${Math.round((1 - share) * 100)}% filler: the film will feel boring`);
+  if (share < T.thinBelow && scenes.length >= T.minScenes) notes.push('Your key scenes are short: longer ones carry more of the film');
 
   const W = T.qualityWeights;
   const directorBonus = director
@@ -564,7 +576,12 @@ export function checkRequirements(film: Film): ReqCheck[] {
 export function scriptBlockers(film: Film): string[] {
   const out: string[] = [];
   if (!film.roles.some((r) => r.type === 'main')) out.push('Add a main character');
-  if (film.scenes.length < S().minScenes) out.push(`Write at least ${S().minScenes} key scenes`);
+  const slots = layout(film);
+  for (const act of ACTS) {
+    const n = slots.filter((x) => x.act === act).length;
+    if (!n) out.push(`Write ${ACT_NAMES[act]}'s key scene`);
+    else if (n > 1) out.push(`${ACT_NAMES[act]} has ${n} key scenes: move or remove one`);
+  }
   film.scenes.forEach((s, i) => {
     if (!s.beats.length) out.push(`Scene ${i + 1} has no actions`);
     for (const b of s.beats) {

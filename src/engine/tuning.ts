@@ -36,8 +36,8 @@ export const TUNING = {
     /** Budget tiers in $K. Index = budget tier (0 = micro). */
     budgetTiers: [3_000, 10_000, 25_000, 60_000, 150_000],
     /** Deadline weeks per minute of runtime, before archetype modifiers. */
-    weeksPerMinute: 0.21,
-    minDeadlineWeeks: 12,
+    weeksPerMinute: 0.16,
+    minDeadlineWeeks: 10,
     /** Box office target as a multiple of budget, per archetype. */
     boxOfficeMultiple: {
       blockbuster: 2.5,
@@ -285,7 +285,7 @@ export const TUNING = {
     festivalBoost: 3,
   },
   /** Box-office targets rise with commercial reputation above `from` (60 = on target), by perPoint per point. */
-  expectations: { from: 60, perPoint: 0.016 },
+  expectations: { from: 60, perPoint: 0.022 },
   posters: { plainBelow: 45, lowBelow: 7_000, midBelow: 40_000 },
   /**
    * Flagship projects: a top contract offered to a director with a record (films made) and the
@@ -361,15 +361,31 @@ export const TUNING = {
     festivalThresholdCut: 5,
   },
 
+  /** Who the characters are (personality, arc, tie to the hero) and whether the key scenes pay it off. */
+  characters: {
+    points: { shown: 30, suits: 15, arc: 35, bond: 20 },
+    /** "Never changes" is easy to pay off: share of the arc points it gives. */
+    steadfast: 0.7,
+    /** Score of a character nobody has thought about. */
+    flat: 30,
+    /** Shooting: dialogue points when everyone in the scene scores 100, and the meter a tie lifts. */
+    dialogueMax: 4, bondMeter: 3, bondCap: 6,
+    /** Casting: share of a part's needs that comes from the personality. */
+    skillWeight: 0.3,
+    /** Awards: acting points per character point above 50. */
+    awardsPer: 0.04,
+  },
+
   script: {
     minRuntime: 60,
     maxRuntime: 180,
-    minScenes: 2,
-    /** New scenes are appended after the last one with this gap (share of runtime). */
-    newSceneGap: 0.03,
-    maxScenes: 7,
-    /** Scene count → pacing score (index = number of scenes). Usually 4–5. */
-    sceneCountScore: [0, 0, 65, 85, 100, 100, 85, 65],
+    /** One key scene per act: the opening, the middle and the ending. */
+    minScenes: 3,
+    maxScenes: 3,
+    /** Where Act II and Act III start (share of runtime). */
+    actBreaks: [0.25, 0.75],
+    /** Scene count → pacing score (index = number of scenes; 4+ only in older drafts). */
+    sceneCountScore: [0, 30, 70, 100, 100, 100, 85, 65],
     /** Scene length as a share of runtime. Filler fills the rest. */
     durationShare: { short: 0.12, medium: 0.18, long: 0.25 },
     /** Beats per scene → depth score (index = beats; 4+ uses the last). 1 shallow, 2 ideal, 3 good, 4 too complex. */
@@ -378,7 +394,7 @@ export const TUNING = {
     passiveBeatWeight: 0.5,
     roleLimits: { main: [1, 1], villain: [0, 1], coVillain: [0, 1], romanticInterest: [0, 1], comicRelief: [0, 1], supporting: [0, 2] },
     /** Coverage (real scenes vs filler) with diminishing returns above the knee. */
-    coverageKnee: 0.75,
+    coverageKnee: 0.54,
     coverageKneeScore: 85,
     /** Scene profile: share from the tone vs from its actions. */
     toneWeightInScene: 0.5,
@@ -393,12 +409,18 @@ export const TUNING = {
     climaxEnding: 40,
     escalation: 20,
     toneVariety: 20,
+    /** Share of it for two tones across the three acts. */
+    twoTones: 0.7,
+    /** Under this share of key scenes the notes warn that they are short. */
+    thinBelow: 0.45,
     /** Characters. */
     unusedRolePenalty: 20,
     mainPresenceShare: 0.6,
     purposePenalty: 10,
     /** Weights of the quality components. */
-    qualityWeights: { fit: 0.2, depth: 0.3, structure: 0.2, characters: 0.12, coherence: 0.08, pacing: 0.1 },
+    qualityWeights: { fit: 0.18, depth: 0.25, structure: 0.17, characters: 0.25, coherence: 0.06, pacing: 0.09 },
+    /** Share of the characters score from who they are (the rest: everyone is used and does their job). */
+    personaShare: 0.5,
     /** Writing cost, $K: per scene, per beat, plus the action's own cost. Scaled by duration. */
     sceneBaseCost: 120,
     beatCost: 40,
@@ -451,7 +473,7 @@ export const TUNING = {
   },
   shooting: {
     /** Crew cost per production week = budget × share (min). Runs every week. */
-    crewWeekShare: 0.012,
+    crewWeekShare: 0.016,
     crewWeekMin: 20,
     /** Set rental: dayCost × days per shoot week. */
     shootDaysPerWeek: 5,
@@ -509,8 +531,9 @@ export const TUNING = {
       sad: { pace: 0.15, chemistry: 0.35, dialogue: 0.5 },
       calm: { pace: 0.2, chemistry: 0.3, dialogue: 0.5 },
     },
-    /** Filler is shot in one block at wrap: one week, mediocre. */
-    fillerScore: 45,
+    /** The scenes between the key scenes, shot in one block at wrap: as good as the script lets them be. */
+    fillerScore: 25,
+    fillerPerScript: 0.35,
   },
   post: {
     /** Editing the cut always takes this many post days. */
@@ -625,12 +648,14 @@ export const TUNING = {
   },
   premiere: {
     /** Rating factor weights (High 3 / Medium 2 / Low 1, per the requirements table). */
-    publicWeights: { script: 4, star: 3, worst: 3, peak: 1, acting: 2, chemistry: 2, fx: 3, originality: 1, execution: 2 },
-    criticsWeights: { script: 3, star: 1, worst: 2, peak: 3, acting: 3, chemistry: 3, fx: 1, originality: 2, execution: 2 },
+    publicWeights: { characters: 1, script: 4, star: 3, worst: 3, peak: 1, acting: 2, chemistry: 2, fx: 3, originality: 1, execution: 2 },
+    criticsWeights: { characters: 1, script: 3, star: 1, worst: 2, peak: 3, acting: 3, chemistry: 3, fx: 1, originality: 2, execution: 2 },
     /** FX matter to the public only as much as the genre cares (vfx/sfx weight); below this they count as Low. */
     fxPublicMinWeight: 0.3,
     /** Boredom: (filler share − free share) × this, off each rating. Some filler is normal. */
-    boredomFreeShare: 0.2,
+    boredomFreeShare: 0.34,
+    /** Originality before tones, actions and topic. */
+    originalityBase: 40,
     boredomPublic: 60,
     boredomCritics: 40,
     /** "On the night" noise, ± points. */
@@ -698,8 +723,8 @@ export const TUNING = {
     expectedAwardPoints: { blockbuster: 1, award: 3, crowd: 1, indie: 3, tightship: 1.5 },
     /** Rating curve: rating = center + (raw - center) × spread + lift. Spreads good from bad. */
     ratingCenter: 50,
-    ratingSpread: 1.32,
-    ratingLift: 23,
+    ratingSpread: 1.25,
+    ratingLift: 19.4,
     /** Above the knee ratings ease toward 100: 100 − (100 − knee) × e^(−(x − knee) / scale). */
     ratingKnee: 88,
     ratingTopScale: 22,

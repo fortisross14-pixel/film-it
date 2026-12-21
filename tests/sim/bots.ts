@@ -1,4 +1,5 @@
 // Bot players for the balance simulation: they play whole films through the real engine.
+import { ARCS, BONDS, TRAITS, characterReport, setPersona, suggestPersona } from '../../src/engine/characters';
 import type { ActionDef, Beat, Contract, Meter, Profile, RoleType, Tone } from '../../src/engine/types';
 import { newProfile, startFilm } from '../../src/engine/profile';
 import { retireCareer, startCareer } from '../../src/engine/career';
@@ -7,7 +8,7 @@ import type { UpgradeId } from '../../src/engine/data/upgrades';
 import { DIRECTORS } from '../../src/engine/data/directors';
 import { TOPIC_PACKS } from '../../src/engine/data/topics';
 import {
-  addBeat, addRole, addScene, availableActions, checkRequirements, finishScript, genreTarget, layout, placeScene, setTopic,
+  addBeat, addRole, addScene, availableActions, checkRequirements, finishScript, genreTarget, setTopic, canAddRole,
 } from '../../src/engine/script';
 import { actorFit, budgetLeft, castActor, drawCards, finishCasting, redrawFee, rolePay } from '../../src/engine/casting';
 import { chooseVersion, doWeek, predictMeters, setFit, weeksLeft, wrapShooting } from '../../src/engine/shooting';
@@ -61,17 +62,18 @@ function rolesFor(c: Contract): RoleType[] {
 export function writeScript(p: Profile, bot: Bot): Profile {
   let f = p.activeFilm!;
   const c = f.contract;
-  for (const t of rolesFor(c)) f = ok(addRole(f, t), 'role').film;
+  for (const t of rolesFor(c)) if (canAddRole(f, t)) f = ok(addRole(f, t), 'role').film; // sequels bring theirs back
   if (bot !== 'naive') {
     const topic = [...TOPICS].filter((t) => p.unlocks.topics.includes(t.id)).sort((a, b) => b.genreFit[c.genre] - a.genreFit[c.genre])[0];
     f = ok(setTopic(f, topic.id, p.unlocks.topics), 'topic').film;
   }
-  const tones = [...TONE_PLAN[c.genre]];
+  const plan = TONE_PLAN[c.genre];
+  const tones = [plan[0], plan[1], plan[3]];
   const toneReq = c.hardReqs.find((r) => r.kind === 'tone');
   if (toneReq && toneReq.kind === 'tone' && !tones.includes(toneReq.tone)) tones[1] = toneReq.tone;
   const actionReq = c.hardReqs.find((r) => r.kind === 'action');
-  const nScenes = bot === 'naive' ? 3 : 4;
-  const durations = bot === 'careful' ? (['long', 'medium', 'medium', 'long'] as const) : bot === 'average' ? (['medium', 'medium', 'medium', 'medium'] as const) : (['medium', 'short', 'medium'] as const);
+  const nScenes = 3;
+  const durations = bot === 'careful' ? (['long', 'long', 'long'] as const) : bot === 'average' ? (['medium', 'medium', 'medium'] as const) : (['medium', 'short', 'medium'] as const);
   const { target } = genreTarget(f);
   const roleOf = (t: RoleType) => f.roles.find((r) => r.type === t)?.id;
   const actorFor = (a: ActionDef) =>
@@ -104,15 +106,17 @@ export function writeScript(p: Profile, bot: Bot): Profile {
       }
     }
   }
-  // Spread scenes evenly over the runtime (the careful bot uses the timeline).
+  // Characters: the average bot lets the writer decide, the careful one picks what its scenes pay off.
+  if (bot === 'average') for (const r of f.roles) f = ok(setPersona(f, r.id, suggestPersona(f, r)), 'persona').film;
   if (bot === 'careful') {
-    const slots = layout(f);
-    const total = slots.reduce((s, x) => s + x.minutes, 0);
-    const gap = (f.runtime - total) / (slots.length + 1);
-    let cursor = gap;
-    for (const sl of slots) {
-      f = ok(placeScene(f, sl.sceneId, Math.round(cursor)), 'place').film;
-      cursor += sl.minutes + gap;
+    for (const r of f.roles) {
+      let best = { film: f, v: -1 };
+      for (const trait of TRAITS) for (const arc of ARCS) for (const bond of r.type === 'main' ? [undefined] : BONDS.map((b) => b.id)) {
+        const g = ok(setPersona(f, r.id, { trait: trait.id, arc: arc.id, bond }), 'persona').film;
+        const v = characterReport(g, g.roles.find((x) => x.id === r.id)!).score;
+        if (v > best.v) best = { film: g, v };
+      }
+      f = best.film;
     }
   }
   // The careful bot hires the best writer it can afford (≤3% of budget) and briefs them for the genre.

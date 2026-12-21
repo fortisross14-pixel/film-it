@@ -3,6 +3,7 @@
 // little luck: the favourites (where the film stands before the votes), the nominations (the top
 // five of the year's field), and the ceremony (one winner per category).
 
+import { characterReport } from './characters';
 import type { Film, FilmResults } from './types';
 import type { Rng } from './rng';
 import { TUNING } from './tuning';
@@ -60,7 +61,8 @@ export function awardDrivers(film: Film, ratings: { critics: number; audience: n
   const craft = (points: number) => clamp(points) * (1 - A().criticsShare) + ratings.critics * A().criticsShare;
   const perf = film.roles.filter((r) => r.actor).map((r) => {
     const mine = cut.filter((s) => participants(s).includes(r.id)).map((s) => chosenTake(s)?.score ?? 0);
-    return { r, v: avg(mine) * 0.6 + r.actor!.acting * 0.4 };
+    const part = r.persona ? (characterReport(film, r).score - 50) * TUNING.characters.awardsPer : 0; // a great part wins prizes
+    return { r, v: avg(mine) * 0.6 + r.actor!.acting * 0.4 + part };
   });
   const lead = perf.find((x) => x.r.type === 'main');
   const support = perf.filter((x) => x.r.type !== 'main').sort((a, b) => b.v - a.v)[0];

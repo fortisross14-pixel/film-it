@@ -1,3 +1,4 @@
+import { setPersona } from '../src/engine/characters';
 import { newProfile, startFilm } from '../src/engine/profile';
 import type { Beat, Contract, Film } from '../src/engine/types';
 import { generateContract } from '../src/engine/contracts';
@@ -37,14 +38,13 @@ function scene(f: Film, duration: 'short' | 'medium' | 'long', tone: Film['scene
   return g;
 }
 
-/** The example from the design: a dramatic ending in 4 scenes. */
+/** A dramatic story: one key scene per act. */
 function dramaScript(): Film {
   let f = withCast(filmFor({ runtime: 100 }));
   f = ok(setRuntime(f, 100));
   f = ok(setTopic(f, 'romantic', ['romantic']));
   f = scene(f, 'medium', 'happy', [{ roleId: 'role1', actionId: 'celebrates', targetId: 'role3' }, { roleId: 'role3', actionId: 'dances', targetId: 'role1' }]);
-  f = scene(f, 'long', 'thrill', [{ roleId: 'role2', actionId: 'fightsAndWins', targetId: 'role1' }, { roleId: 'role2', actionId: 'escapes' }]);
-  f = scene(f, 'long', 'sad', [{ roleId: 'role3', actionId: 'declaresLove', targetId: 'role2' }, { roleId: 'role1', actionId: 'watches', targetId: 'role3' }]);
+  f = scene(f, 'long', 'thrill', [{ roleId: 'role2', actionId: 'fightsAndWins', targetId: 'role1' }, { roleId: 'role3', actionId: 'declaresLove', targetId: 'role2' }]);
   f = scene(f, 'long', 'sad', [{ roleId: 'role3', actionId: 'breaksUp', targetId: 'role2' }, { roleId: 'role1', actionId: 'dies' }]);
   return f;
 }
@@ -71,17 +71,26 @@ describe('characters', () => {
 });
 
 describe('scenes and beats', () => {
-  it('limits scenes to 7 and to the runtime', () => {
-    let f = withCast(filmFor({ runtime: 180 }));
-    f = ok(setRuntime(f, 180));
-    for (let i = 0; i < 7; i++) f = ok(addScene(f, { duration: 'short' }));
+  it('allows exactly one key scene per act', () => {
+    let f = withCast(filmFor({ runtime: 100 }));
+    const r = addScene(f, { act: 3, duration: 'long' });
+    f = ok(r);
+    expect(layout(f)[0].act).toBe(3);
+    expect(addScene(f, { act: 3 }).ok).toBe(false);
+    f = ok(addScene(ok(addScene(f, { duration: 'long' })), { duration: 'long' }));
+    expect(layout(f).map((x) => x.act)).toEqual([1, 2, 3]);
     expect(addScene(f, { duration: 'short' }).ok).toBe(false);
   });
-  it('rejects scenes longer than the runtime', () => {
-    let f = withCast(filmFor({ runtime: 100 }));
-    for (let i = 0; i < 4; i++) f = ok(addScene(f, { duration: 'long' }));
-    expect(addScene(f, { duration: 'short' }).ok).toBe(false);
-    expect(updateScene(f, f.scenes[0].id, { duration: 'short' }).ok).toBe(true);
+  it('every length fits its act at every runtime', () => {
+    for (let rt = 60; rt <= 180; rt++) for (const d of ['short', 'medium', 'long'] as const) {
+      let f = ok(setRuntime(withCast(), rt));
+      for (let i = 0; i < 3; i++) f = ok(addScene(f, { duration: 'short' }));
+      for (const x of f.scenes) f = ok(updateScene(f, x.id, { duration: d }));
+      for (let i = 0; i < 3; i++) f = ok(placeScene(f, f.scenes[i].id, layout(f)[i].start + (i - 1) * 3));
+      const l = layout(ok(setRuntime(f, Math.min(180, rt + 7))));
+      expect(l.map((x) => x.act)).toEqual([1, 2, 3]);
+      for (let i = 1; i < 3; i++) expect(l[i].start).toBeGreaterThanOrEqual(l[i - 1].start + l[i - 1].minutes);
+    }
   });
   it('validates beats', () => {
     let f = ok(addScene(withCast(), {}));
@@ -106,51 +115,31 @@ describe('scenes and beats', () => {
     f = ok(r);
     expect(f.scenes[0].beats).toHaveLength(0);
   });
-  it('appends scenes, drags them anywhere, keeps them apart', () => {
+  it('slides a scene inside its act; another act means a move or a swap', () => {
     const f = dramaScript();
     const l = layout(f);
-    expect(l.map((x) => x.minutes)).toEqual([18, 25, 25, 25]);
-    expect(fillerShare(f)).toBeCloseTo(0.07, 2);
-    expect(l[0].start).toBe(3);
-    // No overlaps, all inside the runtime.
-    for (let i = 1; i < l.length; i++) expect(l[i].start).toBeGreaterThanOrEqual(l[i - 1].start + l[i - 1].minutes);
-    expect(l[3].start + l[3].minutes).toBeLessThanOrEqual(100);
-    // Drag the last scene to the start: it lands in the nearest free spot and order follows time.
-    const last = f.scenes[3].id;
-    const cleared = ok(removeScene(ok(removeScene(f, f.scenes[0].id)), f.scenes[1].id));
-    const g = ok(placeScene(cleared, last, 0));
-    expect(g.scenes[0].id).toBe(last);
-    expect(g.scenes[0].startMin).toBe(0);
-    // Dropping onto another scene finds the nearest free spot instead of overlapping.
-    const k = ok(placeScene(f, f.scenes[0].id, 50));
-    const lk = layout(k);
-    for (let i = 1; i < lk.length; i++) expect(lk[i].start).toBeGreaterThanOrEqual(lk[i - 1].start + lk[i - 1].minutes);
-    // Swap with the neighbour.
-    const h = ok(moveScene(f, f.scenes[3].id, -1));
-    expect(h.scenes[2].id).toBe(f.scenes[3].id);
-    expect(moveScene(f, f.scenes[0].id, -1).ok).toBe(false);
-    expect(ok(removeScene(f, f.scenes[0].id)).scenes).toHaveLength(3);
+    expect(l.map((x) => x.minutes)).toEqual([18, 25, 25]);
+    expect(fillerShare(f)).toBeCloseTo(0.32, 2);
+    const [a, b, c] = f.scenes.map((x) => x.id);
+    expect(layout(ok(placeScene(f, a, 0)))[0].start).toBe(0);
+    expect(layout(ok(placeScene(f, b, 48)))[1].start).toBe(48);
+    // Dropped in an act that has a scene: they swap.
+    expect(ok(placeScene(f, a, 50)).scenes.map((x) => x.id)).toEqual([b, a, c]);
+    expect(ok(moveScene(f, c, -1)).scenes.map((x) => x.id)).toEqual([a, c, b]);
+    expect(moveScene(f, a, -1).ok).toBe(false);
+    // An empty act: it just moves there.
+    const gap = ok(removeScene(f, b));
+    expect(layout(ok(moveScene(gap, a, 1))).map((x) => x.act)).toEqual([2, 3]);
   });
-  it('two scenes can share an act or straddle an act change', () => {
-    let f = withCast(filmFor({ runtime: 100 }));
-    f = ok(setRuntime(f, 100));
-    f = scene(f, 'short', 'calm', [{ roleId: 'role1', actionId: 'plans' }]);
-    f = scene(f, 'short', 'sad', [{ roleId: 'role1', actionId: 'cries' }]);
-    expect(layout(f).map((x) => x.act)).toEqual([1, 1]);
-    f = ok(placeScene(f, f.scenes[1].id, 70));
-    expect(layout(f)[1].act).toBe(3); // 70–82, midpoint 76 → act 3
-  });
-  it('runtime changes keep relative positions', () => {
-    const f = ok(placeScene(dramaScript(), dramaScript().scenes[3].id, 75));
-    const g = ok(setRuntime(f, 120));
-    const l = layout(g);
-    expect(l[3].start + l[3].minutes).toBeLessThanOrEqual(120);
-    expect(l[3].act).toBe(3);
+  it('runtime changes keep every scene in its act', () => {
+    const l = layout(ok(setRuntime(dramaScript(), 121)));
+    expect(l.map((x) => x.act)).toEqual([1, 2, 3]);
+    expect(l[2].start + l[2].minutes).toBeLessThanOrEqual(121);
   });
   it('computes participants and screen time', () => {
     const f = dramaScript();
-    expect(participants(f.scenes[2]).sort()).toEqual(['role1', 'role2', 'role3']);
-    expect(screenTime(f)).toEqual({ role1: 93, role2: 75, role3: 68 });
+    expect(participants(f.scenes[1]).sort()).toEqual(['role1', 'role2', 'role3']);
+    expect(screenTime(f)).toEqual({ role1: 68, role2: 50, role3: 68 });
     expect(scriptCost(f)).toBeGreaterThan(0);
   });
 });
@@ -162,8 +151,11 @@ describe('quality', () => {
     expect(beatDepth(mk(2))).toBe(100);
     expect(beatDepth(mk(4))).toBeLessThan(beatDepth(mk(3)));
   });
-  it('the 4-scene drama example scores well', () => {
-    const f = dramaScript();
+  it('a well-built drama with real characters scores well', () => {
+    let f = dramaScript();
+    f = ok(setPersona(f, 'role1', { trait: 'tormented', arc: 'falls' }));
+    f = ok(setPersona(f, 'role3', { trait: 'tender', arc: 'falls', bond: 'lover' }));
+    f = ok(setPersona(f, 'role2', { trait: 'ruthless', arc: 'steadfast', bond: 'nemesis' }));
     const q = scriptQuality(f);
     expect(q.structure).toBeGreaterThanOrEqual(80);
     expect(q.depth).toBeGreaterThan(80);
@@ -180,7 +172,7 @@ describe('quality', () => {
     const f = scene(withCast(), 'short', 'calm', [{ roleId: 'role1', actionId: 'plans' }]);
     const q = scriptQuality(f);
     expect(q.total).toBeLessThan(45);
-    expect(q.notes).toContain('The last scene needs a climax action');
+    expect(q.notes).toContain('Act III needs a climax action (★)');
   });
   it('director affinity shifts quality', () => {
     const f = dramaScript();
@@ -195,7 +187,7 @@ describe('requirements & finish', () => {
       hardReqs: [
         { kind: 'runtime', target: 100, tolerance: 5 },
         { kind: 'role', roleType: 'villain' },
-        { kind: 'tone', tone: 'sad', count: 2 },
+        { kind: 'tone', tone: 'sad', count: 1 },
         { kind: 'action', actionId: 'declaresLove' },
         { kind: 'leadStarPower', min: 60 },
       ],
@@ -205,10 +197,11 @@ describe('requirements & finish', () => {
     const g = { ...dramaScript(), contract: f.contract };
     expect(checkRequirements(g).map((c) => c.status)).toEqual(['met', 'met', 'met', 'met', 'pending']);
   });
-  it('needs 2 scenes with actions to lock', () => {
+  it('needs a key scene in every act to lock', () => {
     const f = scene(withCast(), 'short', 'calm', [{ roleId: 'role1', actionId: 'plans' }]);
-    expect(scriptBlockers(f)).toContain('Write at least 2 key scenes');
-    const g = scene(f, 'long', 'sad', [{ roleId: 'role1', actionId: 'dies' }]);
+    expect(scriptBlockers(f)).toEqual(["Write Act II's key scene", "Write Act III's key scene"]);
+    const h = scene(f, 'short', 'thrill', [{ roleId: 'role1', actionId: 'escapes' }]);
+    const g = scene(h, 'long', 'sad', [{ roleId: 'role1', actionId: 'dies' }]);
     expect(scriptBlockers(g)).toEqual([]);
     const done = ok(finishScript(dramaScript()));
     expect(done.phase).toBe('casting');

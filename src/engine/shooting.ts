@@ -9,6 +9,7 @@
 // practice, the director, scene↔genre alignment, set alignment, the learning
 // curve on retakes, and a little noise ("inspired that day").
 
+import { sceneCharacterBoost } from './characters';
 import { sceneWriting } from './screenplay';
 import type {
   Actor, Bubble, Film, FilmSet, Meter, MeterMap, PendingShoot, Profile, Role, Scene, ShootingState, Take, TakeVersion,
@@ -158,6 +159,11 @@ export function predictMeters(film: Film, scene: Scene, set: FilmSet, focus: Met
   const L = TUNING.writing.dialogueLines;
   let dialogue = (acting * 0.5 + drama * 0.2 + practice.dialogue * 0.3) * (1 - L) + lines * L;
 
+  // Well-drawn characters give the actors something to play; a tie to the hero shows on screen.
+  const who = sceneCharacterBoost(film, scene);
+  pace += who.pace; chemistry += who.chemistry; dialogue += who.dialogue;
+  const whoTotal = Math.round(who.pace + who.chemistry + who.dialogue);
+
   const fatigue = avg(cast.map((c) => st.fatigue[c.role.id] ?? 0));
   const fatigueMult = 1 - (fatigue / 100) * T().fatiguePenalty;
   const starMult = T().starBubbleBase + (star / 100) * T().starBubbleRange;
@@ -191,6 +197,7 @@ export function predictMeters(film: Film, scene: Scene, set: FilmSet, focus: Met
       { label: `Set fit (${tFit})`, value: pct(setMult) },
       { label: 'Director', value: `${directorAdd >= 0 ? '+' : ''}${Math.round(directorAdd)}` },
       { label: 'Written lines', value: `${lines}` },
+      ...(whoTotal ? [{ label: 'Characters', value: `+${whoTotal}` }] : []),
       { label: `Ceiling (${set.tier} set, director)`, value: `${ceiling}` },
       ...(retake ? [{ label: `Retake learning`, value: `+${Math.round(retake)}` }] : []),
       ...(st.fresh ? [{ label: 'Rested cast', value: pct(fresh) }] : []),

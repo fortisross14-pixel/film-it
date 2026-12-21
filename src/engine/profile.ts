@@ -3,6 +3,7 @@
 import type { Contract, Film, Profile } from './types';
 import { createRng, makeId } from './rng';
 import { TUNING } from './tuning';
+import { BILLING_FOR } from './script';
 import { DIRECTORS } from './data/directors';
 import { STARTER_SET_IDS } from './data/sets';
 import { TOPIC_PACKS } from './data/topics';
@@ -107,7 +108,8 @@ export function startFilm(p: Profile, contractId: string, directorIdArg?: string
     franchise: contract.franchiseRef ? { ...contract.franchiseRef } : contract.sequelOf ? { name: contract.sequelOf.franchise, number: contract.sequelOf.number } : undefined,
     phase: 'script',
     runtime: contract.runtime,
-    roles: [],
+    // A sequel brings its characters back.
+    roles: (contract.sequelOf?.characters ?? []).map((c, i) => ({ id: `role${i + 1}`, name: c.name, type: c.type, billing: BILLING_FOR[c.type], ...(c.persona ? { persona: { ...c.persona } } : {}) })),
     scenes: [],
     music: 'none',
     ledger: [],

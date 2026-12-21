@@ -53,7 +53,7 @@ const COMPONENT_LABEL: Record<GradeComponent, string> = { boxOffice: 'Box office
 const VERDICT: Record<Grade, string> = { A: 'A hit!', B: 'A success', C: 'Solid', D: 'Disappointing', F: 'A flop' };
 const FACTOR_LABEL: Record<string, string> = {
   script: 'Script', star: 'Star power', worst: 'Weakest scene', peak: 'Best scene', acting: 'Acting',
-  chemistry: 'Chemistry', fx: 'VFX / SFX', originality: 'Originality', execution: 'Final cut',
+  characters: 'Characters', chemistry: 'Chemistry', fx: 'VFX / SFX', originality: 'Originality', execution: 'Final cut',
 };
 
 export function PremiereScreen() {

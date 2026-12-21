@@ -1,6 +1,7 @@
 // Premiere: buzz, public & critics ratings, box office run, festivals and awards.
 // Then the grade (grade.ts) and delivering the film back to the base (rewards).
 
+import { charactersScore, hasPersonas } from './characters';
 import type { Actor, Breakout, Film, FilmRecord, FilmResults, Profile, Role } from './types';
 import type { Rng } from './rng';
 import { TUNING } from './tuning';
@@ -54,6 +55,7 @@ export function ratingFactors(film: Film, history: FilmRecord[] = []): Record<st
   const last = history[history.length - 1]?.film;
   const repeat = last && last.contract.genre === film.contract.genre && last.topicId === film.topicId;
   return {
+    characters: hasPersonas(film) ? charactersScore(film) : film.scriptQuality ?? 0,
     script: film.scriptQuality ?? 0,
     star: weighted(film, (a) => a.starPower),
     worst: post.worst,
@@ -61,7 +63,7 @@ export function ratingFactors(film: Film, history: FilmRecord[] = []): Record<st
     acting: weighted(film, (a) => a.acting + (a.traits.includes('method') ? 5 : 0)),
     chemistry: avg(cut.scenes.map((s) => chosenTake(s)?.meters.chemistry ?? 0)),
     fx: clamp(fxPts * 4),
-    originality: clamp(40 + tones * 8 + actions * 2 + (topicFit >= 40 && topicFit < 80 ? 10 : 0) - (repeat ? 15 : 0)),
+    originality: clamp(P().originalityBase + tones * 8 + actions * 2 + (topicFit >= 40 && topicFit < 80 ? 10 : 0) - (repeat ? 15 : 0)),
     execution: post.cutQuality,
   };
 }

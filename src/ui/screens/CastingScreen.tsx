@@ -1,3 +1,4 @@
+import { personaLine } from '../../engine/characters';
 import { useState } from 'react';
 import { LOCKED_MSG, useReview } from '../review';
 import { useGame, useProfile } from '../store';
@@ -50,6 +51,7 @@ export function CastingScreen() {
             {r.actor ? <Face actor={r.actor} size={84} /> : <span className="face-empty huge">?</span>}
             <strong>{r.name}</strong>
             <span className="small muted">{ROLE_TYPE_NAMES[r.type]} · {st[r.id]}′</span>
+            {r.persona && <span className="small">{personaLine(r)}</span>}
             {r.actor
               ? <span className="cc-actor"><span>{r.actor.name}</span><strong>{money(rolePay(film, r, r.actor))}</strong></span>
               : <span className="chip-cta">Cast ›</span>}
@@ -104,6 +106,7 @@ function RoleSheet({ roleId, onApply, onClose, onNext }: {
         </button>
       )}
     >
+      {role.persona && <p className="small"><strong>{personaLine(role)}</strong></p>}
       <p className="small">Needs <span className="chips-inline">{needList.map((s) => <span key={s} className="chip">{s}</span>)}</span></p>
       {role.actor ? (
         <div className="cards one">

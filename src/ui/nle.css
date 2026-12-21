@@ -376,3 +376,23 @@
 @media (max-width: 900px) { .nle-panel.post-desk { order: 2; } .nle-panel.nle-timeline { order: 2; } }
 @media (min-width: 901px) { .nle-body.with-bin:has(.post-desk) { grid-template-areas: "props monitor side" "bin timeline side" "status status status"; } }
 @media (max-width: 600px) { .nle .action-bar:has(.export-btn) { flex-wrap: wrap; } .nle .action-bar:has(.export-btn) .primary { order: -1; flex: 1 0 100%; } .nle .action-bar:has(.export-btn) .bar-stat { min-height: 44px; flex: 1; } .nle .action-bar .export-btn { flex: 1; } .nle-body.with-bin { padding-bottom: 150px; } }
+
+/* ---------- Characters and the three acts ---------- */
+.act-slot { display: grid; gap: 6px; }
+.act-slot h3 { margin: 0; }
+.nle button.role-token { width: 100%; cursor: pointer; }
+.nle button.role-token:hover { border-color: var(--nle-blue); }
+.nle .role-token strong { color: #fff; }
+.nle .role-token .rt-who { font-size: 12px; line-height: 1.3; color: var(--nle-text); }
+.nle .role-token .rt-cta { font-size: 12px; font-weight: 800; color: #f0c75a; }
+.nle .role-token .rt-bar { width: 80%; height: 5px; }
+.char-name { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.char-name input { flex: 1; min-width: 0; }
+.nle .sheet .chip-btn.on { background: var(--nle-blue); border-color: #1d6fc2; color: #fff; }
+.chip-btn small { font-weight: 500; opacity: .8; }
+.promises { margin-top: 10px; padding: 8px 12px; border-left: 3px solid #f0c75a; background: rgba(240, 199, 90, .1); border-radius: 4px; }
+.promises ul { margin: 4px 0 0; padding-left: 18px; }
+.nle-lane .act-empty { position: absolute; top: 4px; bottom: 4px; display: grid; place-items: center; text-align: center; font-size: 11px; color: var(--nle-muted); border: 1px dashed #55555e; border-radius: 3px; pointer-events: none; overflow: hidden; }
+.nle .beat2.clash { background: rgba(220, 90, 75, .12); border-color: #b5574b; }
+.nle .chip-cta { color: #ff9d8f; }
+.bubbles:not(.open) .bubble-trigger { z-index: auto; }

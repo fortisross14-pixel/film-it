@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { FilmPoster } from '../components/Poster';
 import { TitleField } from '../components/TitleField';
+import { CharacterSheet } from '../components/CharacterSheet';
+import { characterReport, personaLine, promisesFor } from '../../engine/characters';
 import { FullScriptView, ScreenwriterPanel } from '../components/Screenwriter';
 import { fullScriptStale, scriptScore } from '../../engine/screenplay';
 import { LOCKED_MSG, useReview } from '../review';
@@ -19,10 +21,10 @@ import { ActionBubbles } from '../components/ActionBubbles';
 import { Glyph, Medallion, type GlyphName } from '../components/GameIcons';
 import { TUNING } from '../../engine/tuning';
 import {
-  DURATIONS, ROLE_TYPES, addBeat, addRole, addScene, availableActions, canAddRole, checkRequirements, fillerShare,
-  finishScript, genreTarget, layout, moveScene, placeScene, participants, removeBeat, removeRole, removeScene, renameRole, sceneCost,
+  ACTS, ACT_NAMES, DURATIONS, ROLE_TYPES, addBeat, addRole, addScene, availableActions, canAddRole, checkRequirements, fillerShare,
+  finishScript, genreTarget, layout, moveScene, placeScene, participants, removeBeat, removeRole, removeScene, sceneCost,
   sceneMinutes, screenTime, scriptBlockers, scriptCost, scriptQuality, setRuntime, setTopic, updateBeat, updateScene,
-  type EditResult,
+  type Act, type EditResult,
 } from '../../engine/script';
 
 type Apply = (r: EditResult & { removedBeats?: number }) => boolean;
@@ -75,16 +77,19 @@ export function ScriptEditor() {
   const roleName = (id?: string) => film.roles.find((r) => r.id === id)?.name ?? '';
   const select = (id: string) => setSel(id);
   const stepScene = (d: number) => { if (!slots.length) return; const n = slots[(Math.max(0, selIdx) + d + slots.length) % slots.length]; setSel(n.sceneId); };
-  const addSceneBubbles = film.scenes.length < TUNING.script.maxScenes && film.roles.length > 0 && (
+  const openActs = ACTS.filter((a) => !slots.some((x) => x.act === a));
+  /** One button per act without its key scene; pick a tone to write it. */
+  const writeAct = (act: Act) => film.roles.length > 0 && film.scenes.length < TUNING.script.maxScenes && openActs.includes(act) && (
     <ActionBubbles
-      label="Add a key scene"
-      primary
+      key={`act${act}`}
+      label={`Write ${ACT_NAMES[act]}`}
+      primary={act === openActs[0]}
       closeOnPick
       actions={TONES.map((t) => ({
         id: t.id, label: t.name, icon: TONE_GLYPH[t.id],
         highlight: reqs.some((x) => x.req.kind === 'tone' && x.req.tone === t.id && x.status !== 'met'),
         onPick: () => {
-          const r = addScene(film, { duration: 'medium', tone: t.id });
+          const r = addScene(film, { duration: 'medium', tone: t.id, act });
           if (apply(r) && r.ok && r.sceneId) { setSel(r.sceneId); setOpen(r.sceneId); }
         },
       }))}
@@ -97,7 +102,7 @@ export function ScriptEditor() {
 
   return (
     <>
-      <Panel area="props" tabs={[{ id: 'story', label: 'Story' }, { id: 'scenes', label: `Key scenes ${film.scenes.length}` }, { id: 'writer', label: `Writer${stale ? ' !' : ''}` }, { id: 'check', label: `Check ${met}/${reqs.length}` }]} tab={tab} onTab={setTab}>
+      <Panel area="props" tabs={[{ id: 'story', label: 'Story' }, { id: 'scenes', label: `Key scenes ${film.scenes.length}/3` }, { id: 'writer', label: `Writer${stale ? ' !' : ''}` }, { id: 'check', label: `Check ${met}/${reqs.length}` }]} tab={tab} onTab={setTab}>
         {tab === 'story' && (
           <>
             <CharactersPanel film={film} onApply={apply} />
@@ -112,9 +117,14 @@ export function ScriptEditor() {
             </div>
           ) : (
             <>
-              {addSceneBubbles}
-              <SceneList film={film} onOpen={(id) => { setSel(id); setOpen(id); }} />
-              <p className="small muted center">{film.scenes.length}/{TUNING.script.maxScenes} key scenes<Hint>4–5 key scenes is typical: the screenwriter fills in the rest (Writer tab). Drag the clips along the timeline to move them.</Hint></p>
+              {ACTS.map((act) => (
+                <section key={act} className="act-slot">
+                  <h3>{ACT_NAMES[act]} <span className="muted small">{ACT_JOB[act]}</span></h3>
+                  <SceneList film={film} act={act} onOpen={(id) => { setSel(id); setOpen(id); }} />
+                  {writeAct(act)}
+                </section>
+              ))}
+              <p className="small muted center">One key scene per act<Hint>The screenwriter fills in the rest (Writer tab). Drag a clip on the timeline to another act to swap them.</Hint></p>
             </>
           )
         )}
@@ -125,7 +135,7 @@ export function ScriptEditor() {
       </Panel>
 
       <Monitor
-        title={tab === 'writer' && film.fullScript ? 'Full script' : selScene ? `Key scene ${selIdx + 1}` : 'Script'}
+        title={tab === 'writer' && film.fullScript ? 'Full script' : selScene ? `${ACT_NAMES[slot?.act ?? 1]} · key scene` : 'Script'}
         current={timecode(slot?.start ?? 0)}
         duration={timecode(film.runtime)}
         transport={<>
@@ -138,7 +148,7 @@ export function ScriptEditor() {
           <FullScriptView film={film} onEditKey={(id) => { setSel(id); setOpen(id); }} />
         ) : selScene && slot ? (
           <div className="screenplay" onClick={() => setOpen(selScene.id)} role="button" tabIndex={0} aria-label="Edit this scene">
-            <div className="sp-head">{selIdx + 1}. {toneById(selScene.tone).name} · Act {slot.act} · {slot.minutes} min</div>
+            <div className="sp-head">{ACT_NAMES[slot.act]} · {toneById(selScene.tone).name} · {slot.minutes} min</div>
             {selScene.beats.length === 0 && <p className="sp-empty">Nothing happens yet. Tap to write this scene.</p>}
             {selScene.beats.map((b, i) => (
               <p key={i} className="sp-action">{describeBeat(roleName(b.roleId), b.actionId, b.targetId ? roleName(b.targetId) : undefined)}.</p>
@@ -148,8 +158,8 @@ export function ScriptEditor() {
         ) : (
           <div className="slate">
             <strong>{film.roles.length ? 'No key scenes yet' : 'Fade in…'}</strong>
-            <span>{film.roles.length ? 'Add a key scene: the moments your film must have' : 'Add your characters in Story first'}</span>
-            {addSceneBubbles}
+            <span>{film.roles.length ? 'Three acts, one key scene each' : 'Add your characters in Story first'}</span>
+            {openActs[0] && writeAct(openActs[0])}
           </div>
         )}
       </Monitor>
@@ -177,7 +187,6 @@ export function ScriptEditor() {
           key={scene.id}
           film={film}
           scene={scene}
-          index={film.scenes.indexOf(scene)}
           level={level}
           onApply={apply}
           onClose={() => setOpen(null)}
@@ -247,21 +256,23 @@ function CheckPanel({ film, quality, reqs, cost }: { film: Film; quality: Return
   );
 }
 
-function SceneList({ film, onOpen }: { film: Film; onOpen: (id: string) => void }) {
-  const slots = layout(film);
+const ACT_JOB: Record<Act, string> = { 1: 'who they are', 2: 'what goes wrong', 3: 'how it ends' };
+
+function SceneList({ film, act, onOpen }: { film: Film; act: Act; onOpen: (id: string) => void }) {
+  const slots = layout(film).filter((x) => x.act === act);
+  if (!slots.length) return null;
   const roleName = (id?: string) => film.roles.find((r) => r.id === id)?.name ?? '';
   return (
     <div className="list">
-      {slots.map((sl, i) => {
+      {slots.map((sl) => {
         const s = film.scenes.find((x) => x.id === sl.sceneId)!;
         const clash = s.beats.some((b) => !actionById(b.actionId).tones.includes(s.tone));
         return (
           <button key={s.id} className={`list-row scene-row t-border-${s.tone}`} onClick={() => onOpen(s.id)}>
-            <span className="scene-num">{i + 1}</span>
             <span className="list-main">
               <strong>{s.beats.length ? s.beats.map((b) => describeBeat(roleName(b.roleId), b.actionId)).join(' · ') : 'Empty key scene: add actions'}</strong>
               <span className="small muted">
-                <span className={`tone-dot t-${s.tone}`} /> {toneById(s.tone).name} · {sl.minutes} min · Act {sl.act}
+                <span className={`tone-dot t-${s.tone}`} /> {toneById(s.tone).name} · {sl.minutes} min
                 {clash && <span className="bad"> · tone clash</span>}
               </span>
             </span>
@@ -302,27 +313,33 @@ const TONE_GLYPH: Record<Tone, GlyphName> = { happy: 'happy', sad: 'sad', thrill
 /** The cast as tokens; one "Add a character" button pops the roles you can add (the brief's needs pulse). */
 function CharactersPanel({ film, onApply }: { film: Film; onApply: Apply }) {
   const st = screenTime(film);
+  const [open, setOpen] = useState<string | null>(null);
+  const locked = useReview().readOnly;
+  const role = film.roles.find((r) => r.id === open);
+  const drop = (r: Film['roles'][number]) => {
+    if (st[r.id] && !confirm(`Remove ${r.name}? Their actions are removed from every scene.`)) return;
+    setOpen(null);
+    onApply(removeRole(film, r.id));
+  };
   const needed = new Set<RoleType>(['main', ...film.contract.hardReqs.flatMap((r) => (r.kind === 'role' ? [r.roleType] : []))]);
   const have = new Set(film.roles.map((r) => r.type));
   return (
     <div className="card characters-card">
       {film.roles.length > 0 && (
         <div className="role-tokens">
-          {film.roles.map((r, i) => (
-            <div key={r.id} className="role-token on deal" style={{ ['--i' as string]: i }}>
-              <Medallion name={ROLE_GLYPH[r.type]} size={52} tone={r.type === 'villain' || r.type === 'coVillain' ? 'dark' : 'gold'} />
-              <input aria-label={`${ROLE_TYPE_NAMES[r.type]} name`} defaultValue={r.name} onBlur={(e) => e.target.value !== r.name && onApply(renameRole(film, r.id, e.target.value))} />
-              <span className={`rt-sub ${st[r.id] ? '' : 'bad'}`}>{ROLE_TYPE_NAMES[r.type]} · {st[r.id] ?? 0}′</span>
-              <button
-                className="rt-x"
-                aria-label={`Remove ${r.name}`}
-                onClick={() => {
-                  if (st[r.id] && !confirm(`Remove ${r.name}? Their actions are removed from every scene.`)) return;
-                  onApply(removeRole(film, r.id));
-                }}
-              >✕</button>
-            </div>
-          ))}
+          {film.roles.map((r, i) => {
+            const rep = characterReport(film, r);
+            return (
+              <button key={r.id} className="role-token on deal" style={{ ['--i' as string]: i }} onClick={() => !locked && setOpen(r.id)} aria-label={`Shape ${r.name}`}>
+                <Medallion name={ROLE_GLYPH[r.type]} size={52} tone={r.type === 'villain' || r.type === 'coVillain' ? 'dark' : 'gold'} />
+                <strong>{r.name}</strong>
+                <span className={`rt-sub ${st[r.id] ? '' : 'bad'}`}>{ROLE_TYPE_NAMES[r.type]} · {st[r.id] ?? 0}′</span>
+                {rep.flat
+                  ? <span className="rt-cta">{locked ? 'Flat character' : 'Who are they? ›'}</span>
+                  : <><span className="rt-who">{personaLine(r)}</span><span className="bar rt-bar" title={`Character ${rep.score}/100`}><span style={{ width: `${rep.score}%` }} /></span></>}
+              </button>
+            );
+          })}
         </div>
       )}
       <ActionBubbles
@@ -334,6 +351,7 @@ function CharactersPanel({ film, onApply }: { film: Film; onApply: Apply }) {
           onPick: () => onApply(addRole(film, t)),
         }))}
       />
+      {role && <CharacterSheet film={film} role={role} onApply={onApply} onClose={() => setOpen(null)} onRemove={() => drop(role)} />}
     </div>
   );
 }
@@ -397,6 +415,7 @@ function Timeline({ film, selected, onSelect, onApply, bare }: {
       <div className="filmstrip" ref={ref}>
         <div className="act-line" style={{ left: '25%' }} />
         <div className="act-line" style={{ left: '75%' }} />
+        {ACTS.filter((a) => !slots.some((x) => x.act === a)).map((a) => <span key={a} className="act-empty" style={{ left: `${[0, 25, 75][a - 1]}%`, width: `${[25, 50, 25][a - 1]}%` }}>{ACT_NAMES[a]}: not written</span>)}
         {slots.map((sl, i) => {
           const s = film.scenes.find((x) => x.id === sl.sceneId)!;
           const dragging = drag?.id === s.id;
@@ -449,8 +468,8 @@ function Timeline({ film, selected, onSelect, onApply, bare }: {
 }
 
 function SceneSheet({
-  film, scene, index, level, onApply, onClose,
-}: { film: Film; scene: Scene; index: number; level: number; onApply: Apply; onClose: () => void }) {
+  film, scene, level, onApply, onClose,
+}: { film: Film; scene: Scene; level: number; onApply: Apply; onClose: () => void }) {
   const actions = availableActions(film);
   const inBeats = new Set(participants({ ...scene, others: [] }));
   const n = scene.beats.length;
@@ -458,16 +477,17 @@ function SceneSheet({
   const director = directorById(film.directorId);
   const setBeat = (i: number, patch: Partial<Beat>) => onApply(updateBeat(film, scene.id, i, fixBeat(film, { ...scene.beats[i], ...patch })));
   const others = film.roles.filter((r) => !inBeats.has(r.id));
+  const promises = promisesFor(film, scene).slice(0, 3);
 
   return (
     <Sheet
-      title={`Scene ${index + 1}`}
-      kicker={`Act ${act} · ${sceneMinutes(scene.duration, film.runtime)} min · ${money(sceneCost(scene, director, level, film.contract.budget))}`}
+      title={`${ACT_NAMES[act ?? 1]} · key scene`}
+      kicker={`${sceneMinutes(scene.duration, film.runtime)} min · ${money(sceneCost(scene, director, level, film.contract.budget))}`}
       onClose={onClose}
       footer={<>
         <button className="danger icon" aria-label="Delete scene" onClick={() => { onApply(removeScene(film, scene.id)); onClose(); }}>🗑</button>
-        <button className="icon" aria-label="Move earlier" disabled={index === 0} onClick={() => onApply(moveScene(film, scene.id, -1))}>◀</button>
-        <button className="icon" aria-label="Move later" disabled={index === film.scenes.length - 1} onClick={() => onApply(moveScene(film, scene.id, 1))}>▶</button>
+        <button className="icon" aria-label="Move an act earlier" disabled={act === 1} onClick={() => onApply(moveScene(film, scene.id, -1))}>◀</button>
+        <button className="icon" aria-label="Move an act later" disabled={act === 3} onClick={() => onApply(moveScene(film, scene.id, 1))}>▶</button>
         <button className="primary grow" onClick={onClose}>Done</button>
       </>}
     >
@@ -512,6 +532,10 @@ function SceneSheet({
           const roleId = film.roles.find((r) => r.type === 'main')?.id ?? film.roles[0].id;
           onApply(addBeat(film, scene.id, fixBeat(film, { roleId, actionId: 'plans' })));
         }}>+ Action</button>
+      )}
+
+      {promises.length > 0 && (
+        <div className="promises small"><strong>Still to show</strong><ul>{promises.map((x) => <li key={x}>{x}</li>)}</ul></div>
       )}
 
       {others.length > 0 && (

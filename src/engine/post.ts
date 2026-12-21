@@ -184,7 +184,8 @@ export function postSummary(film: Film, level = 1): PostSummary {
   const liveFilm = { ...film, scenes: live };
   const sceneMins = live.map((s) => sceneMinutes(s.duration, film.runtime));
   const filler = Math.max(0, film.runtime - realMinutes(liveFilm));
-  const weighted = scores.reduce((a, sc, i) => a + sc.total * sceneMins[i], 0) + TUNING.shooting.fillerScore * filler;
+  const fillerScore = TUNING.shooting.fillerScore + TUNING.shooting.fillerPerScript * (film.scriptQuality ?? 45);
+  const weighted = scores.reduce((a, sc, i) => a + sc.total * sceneMins[i], 0) + fillerScore * filler;
   return {
     musicCost, polishCost, cost: musicCost + polishCost + crewCost, days, weeks, crewCost, scores,
     cutQuality: Math.round(weighted / film.runtime),

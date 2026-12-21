@@ -244,6 +244,8 @@ export interface Franchise {
   runtime: number;
   topicId?: string;
   leadActorId?: string;
+  /** The heroes of the series: they return in the next film. */
+  characters?: SavedCharacter[];
   /** Box office target of the first film, $K: sequels scale from it. */
   baseTarget: number;
   baseBudget: number;
@@ -298,7 +300,7 @@ export interface Contract {
   /** Why the studio is making it, and why it wants you. */
   pitch?: { why: string; you: string };
   /** Set when this brief is a sequel to one of your hits. */
-  sequelOf?: { filmId: string; franchise: string; number: number; topicId?: string; leadActorId?: string };
+  sequelOf?: { filmId: string; franchise: string; number: number; topicId?: string; leadActorId?: string; characters?: SavedCharacter[] };
   /** A studio franchise this film belongs to (kept across careers): a classic property or a past masterpiece. */
   franchiseRef?: FranchiseRef;
   difficulty: number; // 1–5 stars
@@ -318,11 +320,21 @@ export interface Contract {
 
 export type FilmPhase = 'script' | 'casting' | 'shooting' | 'post' | 'premiere' | 'done';
 
+export type TraitId = 'brave' | 'ruthless' | 'tormented' | 'tender' | 'witty' | 'cunning' | 'dreamer' | 'proud';
+export type ArcId = 'grows' | 'falls' | 'redeemed' | 'revenge' | 'steadfast';
+/** What ties a character to the hero. */
+export type BondId = 'lover' | 'rival' | 'family' | 'friend' | 'mentor' | 'nemesis';
+export interface Persona { trait?: TraitId; arc?: ArcId; bond?: BondId }
+/** A character a franchise remembers. */
+export interface SavedCharacter { name: string; type: RoleType; persona?: Persona }
+
 export interface Role {
   id: string;
   name: string;
   type: RoleType;
   billing: Billing;
+  /** Who they are. Older films have none. */
+  persona?: Persona;
   /** Snapshot of the cast actor (films keep their cast even as actors change later). */
   actor?: Actor;
   /** Agreed pay for this role, $K. */

@@ -9,6 +9,7 @@ import type { Rng } from './rng';
 import { assignPortraits } from './portraits';
 import { TUNING } from './tuning';
 import { actionById } from './data/actions';
+import { traitById } from './data/personas';
 import { SKILLS, generateFreshFaces, isHiddenGem } from './data/actors';
 import { gear } from './data/upgrades';
 
@@ -43,7 +44,10 @@ export function roleSkillNeeds(film: Film, role: Role): SkillMap {
   const def = C().roleDefaultSkill[role.type] as Skill;
   const out = {} as SkillMap;
   const dw = beatTotal ? C().roleDefaultWeight : 1;
-  for (const k of SKILLS) out[k] = (beatTotal ? (w[k] / beatTotal) * (1 - dw) : 0) + (k === def ? dw : 0);
+  // Their personality asks for something from the actor too.
+  const trait = role.persona?.trait && traitById(role.persona.trait).skills[0];
+  const pw = trait ? TUNING.characters.skillWeight : 0;
+  for (const k of SKILLS) out[k] = ((beatTotal ? (w[k] / beatTotal) * (1 - dw) : 0) + (k === def ? dw : 0)) * (1 - pw) + (k === trait ? pw : 0);
   return out;
 }
 

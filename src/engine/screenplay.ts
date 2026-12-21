@@ -6,11 +6,13 @@
 // well focus and style suit the film. Changing a key scene or the writer makes the full script
 // out of date: ask for a rewrite. The writing also feeds each scene's dialogue when shooting.
 
+import { arcPaid } from './characters';
+import { arcById, traitById } from './data/personas';
 import type { DirectorDef, Film, FullScript, GenreId, Scene, WritingFocus, WritingStyle } from './types';
 import { WRITERS, writerById, type WriterDef } from './data/writers';
 import { TUNING } from './tuning';
 import { createRng } from './rng';
-import { scriptQuality, type EditResult } from './script';
+import { participants, scriptQuality, type EditResult } from './script';
 import { describeBeat } from './format';
 
 const W = () => TUNING.writing;
@@ -99,7 +101,7 @@ export function writerChoice(film: Pick<Film, 'id' | 'contract' | 'writerId'>): 
 
 /** Fingerprint of the key scenes (and cast of characters) a full script is written from. */
 export function keyScenesBasis(film: Film): string {
-  return JSON.stringify([currentWriter(film).id, film.runtime, film.roles.map((r) => [r.id, r.name]), film.scenes.map((s) => [s.id, s.tone, s.duration, s.startMin, s.beats, s.others])]);
+  return JSON.stringify([currentWriter(film).id, film.runtime, film.roles.map((r) => [r.id, r.name, ...(r.persona ? [r.persona] : [])]), film.scenes.map((s) => [s.id, s.tone, s.duration, s.startMin, s.beats, s.others])]);
 }
 
 export const fullScriptStale = (film: Film) => !!film.fullScript && film.fullScript.basis !== keyScenesBasis(film);
@@ -208,6 +210,12 @@ export function writeFullScript(film: Film, focus: WritingFocus, style: WritingS
       const t = describeBeat(roleName(b.roleId), b.actionId, b.targetId ? roleName(b.targetId) : undefined);
       return `${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
     });
+    // Meet them where they first appear; close their arcs in the last key scene.
+    for (const r of film.roles.filter((x) => participants(s).includes(x.id))) {
+      const p = r.persona;
+      if (p?.trait && !film.scenes.slice(0, i).some((x) => participants(x).includes(r.id))) lines.unshift(`Meet ${r.name}: ${traitById(p.trait).line}.`);
+      if (p?.arc && i === film.scenes.length - 1 && arcPaid(film, r)) lines.push(`${r.name}: ${arcById(p.arc).end}.`);
+    }
     lines.push(fill(draw(FLOURISH[style])));
     scenes.push({ heading: heading(), lines, key: i });
   });

@@ -240,7 +240,7 @@ export function franchiseSequel(rng: Rng, fr: Franchise, level: number): Contrac
       why: `"${fr.name}" is back. ${fr.films.length} film${fr.films.length > 1 ? 's' : ''} so far; the best, "${best?.title ?? fr.name}", made ${Math.round((best?.boxOffice ?? 0) / 100) / 10}M. Fans are waiting.`,
       you: last?.directorName ? `${last.directorName} made the last one. ${fr.studio.name} wants a new chapter.` : '',
     },
-    sequelOf: { filmId: last?.filmId ?? fr.id, franchise: fr.name, number, topicId: fr.topicId, leadActorId: fr.leadActorId },
+    sequelOf: { filmId: last?.filmId ?? fr.id, franchise: fr.name, number, topicId: fr.topicId, leadActorId: fr.leadActorId, characters: fr.characters },
     franchiseRef: { id: fr.id, name: fr.name, number, classicId: fr.classicId, artSeed: fr.artSeed, artScale: fr.artScale ?? 'high', legacy: true },
   };
 }

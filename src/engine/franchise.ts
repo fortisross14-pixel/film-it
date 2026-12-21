@@ -9,7 +9,7 @@
 // fanbase (buzz + opening), a bonus for bringing back the original lead, and a little
 // critics fatigue.
 
-import type { Actor, Contract, Film, Franchise, FranchiseRef, Grade, PosterScale, Profile } from './types';
+import type { Actor, Contract, Film, Franchise, FranchiseRef, Grade, PosterScale, Profile, SavedCharacter } from './types';
 import type { Rng } from './rng';
 import { TUNING } from './tuning';
 import { generateContract } from './contracts';
@@ -96,6 +96,10 @@ export function franchiseOf(film: Film): FranchiseRef | undefined {
   return { id: `fr:${film.id}`, name: film.franchise?.name ?? film.title, number: film.franchise?.number ?? 1, artSeed: posterKey(film), artScale: posterScale(film.contract.budget) };
 }
 
+/** The characters a sequel brings back: everyone but the villains (each film needs a new threat). */
+export const returningCharacters = (film: Film): SavedCharacter[] =>
+  film.roles.filter((r) => r.type !== 'villain' && r.type !== 'coVillain').map((r) => ({ name: r.name, type: r.type, persona: r.persona }));
+
 /** Add a delivered film to the studio's lasting franchises (creating one for a classic or a masterpiece). */
 export function recordFranchise(list: Franchise[], film: Film): Franchise[] {
   const ref = franchiseOf(film);
@@ -109,13 +113,13 @@ export function recordFranchise(list: Franchise[], film: Film): Franchise[] {
   const old = list.find((f) => f.id === ref.id);
   if (old) {
     if (old.films.some((f) => f.filmId === film.id)) return list;
-    return list.map((f) => (f === old ? { ...f, leadActorId: f.leadActorId ?? lead, films: [...f.films, entry] } : f));
+    return list.map((f) => (f === old ? { ...f, leadActorId: f.leadActorId ?? lead, characters: returningCharacters(film), films: [...f.films, entry] } : f));
   }
   const fresh: Franchise = {
     id: ref.id, name: ref.name, genre: film.contract.genre, origin: ref.classicId ? 'classic' : 'masterpiece', classicId: ref.classicId,
     artSeed: ref.artSeed ?? film.id, artScale: ref.artScale ?? posterScale(film.contract.budget), studio: film.contract.studio, archetype: film.contract.archetype,
     secondaryGenre: film.contract.secondaryGenre, rating: film.contract.rating, runtime: film.runtime, topicId: film.topicId,
-    leadActorId: lead, baseTarget: film.contract.boxOfficeTarget, baseBudget: film.contract.budget, films: [entry],
+    leadActorId: lead, characters: returningCharacters(film), baseTarget: film.contract.boxOfficeTarget, baseBudget: film.contract.budget, films: [entry],
   };
   return [...list, fresh];
 }
@@ -157,7 +161,7 @@ export function sequelContract(rng: Rng, film: Film, level: number): Contract {
       why: `"${film.title}" made ${film.contract.studio.name} money, and audiences want more.`,
       you: number >= 3 ? `You built this franchise. Only you can take it further.` : `You made the first one. ${film.contract.studio.name} wants you back.`,
     },
-    sequelOf: { filmId: film.id, franchise, number, topicId: film.topicId, leadActorId: lead?.id },
+    sequelOf: { filmId: film.id, franchise, number, topicId: film.topicId, leadActorId: lead?.id, characters: returningCharacters(film) },
   };
 }
 

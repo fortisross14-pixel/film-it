@@ -1,7 +1,7 @@
 // Balance guard: the game should progress across careers, with a little luck along the way.
 // Bots play several careers on one studio (shopping in between). Seeded, so results are stable;
 // if a tuning change breaks one of these, look at `SIM=1 npx vitest run tests/progression.sim.test.ts`.
-import { playStudio, type Bot, type FilmLog } from './sim/bots';
+import { playCareer, playStudio, type Bot, type FilmLog } from './sim/bots';
 import { TUNING } from '../src/engine/tuning';
 
 const SEEDS = [1, 2, 3, 4].map((s) => s * 104729);
@@ -56,7 +56,8 @@ describe('career progression balance', () => {
     const first = flat(average, 1, 1);
     expect(first.filter((l) => l.grade === 'D' || l.grade === 'F').length / first.length).toBeLessThan(0.15);
     expect(first.filter((l) => l.grade === 'A').length / first.length).toBeLessThan(0.1);
-    const firstCareful = flat(careful, 1, 1);
+    // 20 studios: a rate this small needs more than a few careers to measure.
+    const firstCareful = Array.from({ length: 20 }, (_, i) => playCareer((i + 1) * 7919, 'careful', 10, i % 2 ? 'starterB' : 'starterA').logs).flat();
     expect(firstCareful.filter((l) => l.grade === 'A').length / firstCareful.length).toBeLessThan(0.15);
   });
 

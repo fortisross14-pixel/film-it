@@ -129,11 +129,7 @@ new phase playable in the browser.
 
 ## Design updates (after Milestone 5 review)
 
-- Scenes have a start minute: drag them anywhere on the timeline (snapped to 1 minute,
-  no overlaps; a drop on another scene lands in the nearest free spot). Two scenes may share
-  an act or straddle an act change; order follows time. New scenes append after the last one.
-- A script can be locked with 2 scenes. Brief tone requirements ask for 1 scene, so two
-  well-built scenes can meet a brief.
+- (Superseded: see "Three acts and real characters" for how key scenes are placed.)
 
 ## Milestone 6 — Premiere, results and grade (done)
 
@@ -531,3 +527,15 @@ Full report: `SIM=1 npx vitest run tests/progression.sim.test.ts` (writes sim-pr
   contract deadline. Two-choice events, a suggested plan, and "Leave it to the team" (also what the bots use).
 - `Film.postwork` holds the state. Films without it (edited before) are still scored with the old tier packages;
   a film already in the edit swaps its unpaid picks for weekly work (`openPost`).
+
+## Three acts and real characters
+
+- **One key scene per act**, three in total, all required (`script.ts`). A scene slides within its act; dragged into
+  another act it moves or swaps. The scenes between them are the screenwriter's, so they score with the script
+  (`fillerScore` + `fillerPerScript`). Films already past the script keep their old scenes; an old draft with several
+  in one act must be trimmed to one.
+- **Characters** (`engine/characters.ts`, `data/personas.ts`, `TUNING.characters`): each has a personality, an arc and
+  (except the hero) a tie to the hero. Each is a promise the key scenes keep or not, checked live. Used by: the script
+  score (a quarter of the key-scene score), casting needs, takes (dialogue, plus the meter of a tie on set), ratings,
+  acting awards. Sequels bring back everyone but the villains, as they were. Older films have no persona and are untouched.
+- Retuned for three scenes (deadlines, crew cost, ratings): 60 first careers per bot land within a point of the old scores.
