@@ -3,7 +3,7 @@
 // Scenes are ordered on the timeline; filler fills the rest of the runtime and is
 // spread evenly between them. All functions are pure and return a new Film.
 
-import { fullScriptStale, scriptScore, writeFullScript, writerChoice } from './screenplay';
+import { currentWriter, fullScriptStale, scriptScore, writeFullScript, writerChoice } from './screenplay';
 import type {
   ActionDef, Axis, AxisVector, Beat, Billing, DirectorDef, Film, HardRequirement, Role, RoleType, Scene, SceneDuration, Tone,
 } from './types';
@@ -593,8 +593,13 @@ export function finishScript(film: Film, director?: DirectorDef, level = 1): Edi
     film: {
       ...written,
       phase: 'casting',
+      writerId: currentWriter(film).id,
       scriptQuality: scriptScore(written, director, level).total,
-      ledger: [...film.ledger, { label: 'Script', amount: scriptCost(film, director, level), phase: 'script' }],
+      ledger: [
+        ...film.ledger,
+        { label: 'Script', amount: scriptCost(film, director, level), phase: 'script' },
+        ...(film.writerFee ? [{ label: `Screenwriter (${currentWriter(film).name})`, amount: film.writerFee, phase: 'script' as const }] : []),
+      ],
     },
   };
 }

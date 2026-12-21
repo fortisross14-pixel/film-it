@@ -383,3 +383,8 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .fs-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-weight: 700; text-transform: uppercase; font-size: .82rem; }
 .fs-scene p { margin: 4px 0 0; font-size: .85rem; line-height: 1.4; }
 .fs-edit { font: inherit; font-size: .72rem; text-transform: none; padding: 2px 8px; background: #2a1d14; color: #f3e6cc; border-radius: 10px; border: 0; cursor: pointer; }
+.writer-card h3 { margin: 2px 0 4px; }
+.writer-q { display: inline-grid; place-items: center; min-width: 44px; height: 44px; border-radius: 50%; background: #f3e6cc; color: #2a1d14; font-weight: 800; font-size: 1.1rem; border: 2px solid #c8962e; }
+.writer-q.small-q { min-width: 34px; height: 34px; font-size: .9rem; }
+.kw-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.kw { padding: 4px 8px; border-radius: 8px; border-left: 4px solid; background: rgba(255,255,255,.06); font-size: .82rem; }

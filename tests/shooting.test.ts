@@ -160,3 +160,13 @@ describe('shoots and versions', () => {
     expect(doWeek(p, { kind: 'shoot', sceneId: sceneId(p, 0), setId: 'colosseum', focus: 'pace' }).ok).toBe(false);
   });
 });
+
+import { writerById } from '../src/engine/data/writers';
+describe('written lines', () => {
+  it('a better-written scene gets better dialogue', () => {
+    const f = shootingProfile().activeFilm!;
+    const m = (writerId: string) => predictMeters({ ...f, writerId }, f.scenes[2], setById('warehouse'), 'dialogue').meters.dialogue;
+    expect(writerById('elenaSubtext')).toBeDefined();
+    expect(m('elenaSubtext')).toBeGreaterThan(m('tedLoglines'));
+  });
+});

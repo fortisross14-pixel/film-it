@@ -551,6 +551,9 @@ export interface Film {
   scriptQuality?: number;
   /** The screenwriter's full script (from the key scenes, a focus and a style). */
   fullScript?: FullScript;
+  /** The screenwriter (studio's pick unless you hired your own) and what you paid them ($K, 0 = studio's). */
+  writerId?: string;
+  writerFee?: number;
   castingScore?: number;
   results?: FilmResults;
   report?: GradeReport;

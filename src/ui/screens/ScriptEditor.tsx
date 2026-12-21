@@ -119,7 +119,7 @@ export function ScriptEditor() {
           )
         )}
         {tab === 'writer' && (
-          <ScreenwriterPanel film={film} director={director} level={level} onApply={apply} />
+          <ScreenwriterPanel film={film} director={director} level={level} workedWith={p.filmography.filter((r) => r.careerId && r.careerId === film.careerId && r.film.writerId).map((r) => r.film.writerId!)} onApply={apply} />
         )}
         {tab === 'check' && <CheckPanel film={film} quality={quality} reqs={reqs} cost={scriptCost(film, director, level)} />}
       </Panel>

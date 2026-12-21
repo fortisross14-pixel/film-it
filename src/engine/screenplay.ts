@@ -1,10 +1,13 @@
 // The screenwriter. You write the key scenes (the story's turning points); the screenwriter turns
 // them into the full script, with connecting scenes between them, guided by a focus (what the
-// script leans on) and a style (how it reads). The script score is mostly the key scenes, plus
-// how well the focus and style suit the genre and the studio's deal. Changing a key scene makes
-// the full script out of date: ask for a rewrite.
+// script leans on) and a style (how it reads). The studio assigns a writer; you can keep them or
+// hire your own. Each key scene is scored like a take: the writer's quality, their feel for the
+// scene's tone and for the style. The script score blends your key scenes, the writing, and how
+// well focus and style suit the film. Changing a key scene or the writer makes the full script
+// out of date: ask for a rewrite. The writing also feeds each scene's dialogue when shooting.
 
-import type { DirectorDef, Film, FullScript, GenreId, WritingFocus, WritingStyle } from './types';
+import type { DirectorDef, Film, FullScript, GenreId, Scene, WritingFocus, WritingStyle } from './types';
+import { WRITERS, writerById, type WriterDef } from './data/writers';
 import { TUNING } from './tuning';
 import { createRng } from './rng';
 import { scriptQuality, type EditResult } from './script';
@@ -40,24 +43,73 @@ export function guidanceFit(film: Pick<Film, 'contract'>, focus: WritingFocus, s
   };
 }
 
-/** The screenwriter's own pick when you give no guidance: sound, never the best. */
-export function writerChoice(film: Pick<Film, 'contract'>): { focus: WritingFocus; style: WritingStyle } {
+// ---------------- The writer ----------------
+
+const clamp = (x: number) => Math.max(0, Math.min(100, x));
+
+/** The writer the studio assigns to this film (by career level, with a little luck). */
+export function studioWriter(film: Pick<Film, 'id' | 'contract'>): WriterDef {
+  const lv = Math.max(1, Math.min(10, film.contract.level ?? 1));
+  const target = W().studioQuality[lv - 1];
+  const rng = createRng(hash(`writer|${film.id}`));
+  const scored = WRITERS.map((x) => ({ x, d: Math.abs(x.quality - target) + rng.int(0, W().studioJitter) }));
+  return scored.sort((a, b) => a.d - b.d)[0].x;
+}
+
+/** The film's screenwriter: the one you hired, else the studio's. */
+export const currentWriter = (film: Pick<Film, 'id' | 'contract' | 'writerId'>): WriterDef => writerById(film.writerId) ?? studioWriter(film);
+
+/** Fee to hire a writer for this film ($K); cheaper if you worked together this career. */
+export function writerFee(film: Pick<Film, 'contract'>, writer: WriterDef, workedBefore = false): number {
+  const raw = film.contract.budget * W().feeShare * (writer.quality / 100) ** 2;
+  return Math.round((raw * (workedBefore ? 1 - W().workedDiscount : 1)) / 5) * 5;
+}
+
+/** Writers you could hire instead of the studio's pick (best first). Those you worked with always show. */
+export function hireableWriters(film: Pick<Film, 'id' | 'contract'>, workedWith: string[] = []): WriterDef[] {
+  const studio = studioWriter(film);
+  const reach = studio.quality + W().hireReach;
+  const open = WRITERS.filter((x) => x.id !== studio.id && x.quality <= reach).sort((a, b) => b.quality - a.quality).slice(0, W().hireShown);
+  const known = WRITERS.filter((x) => x.id !== studio.id && workedWith.includes(x.id) && !open.includes(x));
+  return [...known, ...open];
+}
+
+/** Choose the writer: the studio's (free) or one you hire. Rewrites are needed afterwards. */
+export function hireWriter(film: Film, writerId: string | undefined, fee = 0): EditResult {
+  if (film.phase !== 'script') return { ok: false, reason: 'The script is already locked' };
+  const studio = studioWriter(film);
+  if (!writerId || writerId === studio.id) return { ok: true, film: { ...film, writerId: undefined, writerFee: undefined } };
+  if (!writerById(writerId)) return { ok: false, reason: 'Unknown writer' };
+  return { ok: true, film: { ...film, writerId, writerFee: fee } };
+}
+
+/** How well a writer wrote one key scene (0–100), like a take's score. */
+export function sceneWriting(film: Pick<Film, 'id' | 'contract' | 'writerId' | 'fullScript'>, scene: Pick<Scene, 'tone'>, writer = currentWriter(film), style = (film.fullScript ?? writerChoice(film)).style): number {
+  return Math.round(clamp(writer.quality * W().sceneQuality + writer.tones[scene.tone] * W().sceneTone + writer.styles[style] * W().sceneStyle));
+}
+
+/** The screenwriter's own pick when you give no guidance: their favourite style, a sound (never the best) focus. */
+export function writerChoice(film: Pick<Film, 'id' | 'contract' | 'writerId'>): { focus: WritingFocus; style: WritingStyle } {
   const second = <T extends string>(ids: T[], fit: (id: T) => number) => [...ids].sort((a, b) => fit(b) - fit(a))[1];
   return {
     focus: second(FOCUSES.map((f) => f.id), (f) => guidanceFit(film, f, 'classic').focus),
-    style: second(STYLES.map((s) => s.id), (s) => guidanceFit(film, 'dialogue', s).style),
+    style: currentWriter(film).favStyles[0],
   };
 }
 
 /** Fingerprint of the key scenes (and cast of characters) a full script is written from. */
 export function keyScenesBasis(film: Film): string {
-  return JSON.stringify([film.runtime, film.roles.map((r) => [r.id, r.name]), film.scenes.map((s) => [s.id, s.tone, s.duration, s.startMin, s.beats, s.others])]);
+  return JSON.stringify([currentWriter(film).id, film.runtime, film.roles.map((r) => [r.id, r.name]), film.scenes.map((s) => [s.id, s.tone, s.duration, s.startMin, s.beats, s.others])]);
 }
 
 export const fullScriptStale = (film: Film) => !!film.fullScript && film.fullScript.basis !== keyScenesBasis(film);
 
 export interface ScriptScore {
   keyScenes: number;
+  /** Average writing score of the key scenes, and each one's (by scene id). */
+  writing: number;
+  scenes: Record<string, number>;
+  writer: WriterDef;
   focus: number;
   style: number;
   total: number;
@@ -67,11 +119,14 @@ export interface ScriptScore {
 }
 
 /** The script score: key scenes, plus how well the full script's focus and style suit the film. */
-export function scriptScore(film: Film, director?: DirectorDef, level = 1, guidance = film.fullScript ?? writerChoice(film)): ScriptScore {
+export function scriptScore(film: Film, director?: DirectorDef, level = 1, guidance: { focus: WritingFocus; style: WritingStyle } = film.fullScript ?? writerChoice(film), writer = currentWriter(film)): ScriptScore {
   const key = scriptQuality(film, director, level).total;
   const fit = guidanceFit(film, guidance.focus, guidance.style);
-  const total = key ? Math.round(key * W().keyWeight + fit.focus * W().focusWeight + fit.style * W().styleWeight) : 0;
-  return { keyScenes: key, focus: fit.focus, style: fit.style, total, focusId: guidance.focus, styleId: guidance.style };
+  const scenes = Object.fromEntries(film.scenes.map((s) => [s.id, sceneWriting(film, s, writer, guidance.style)]));
+  const vals = Object.values(scenes);
+  const writing = vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 0;
+  const total = key ? Math.round(key * W().keyWeight + writing * W().writerWeight + fit.focus * W().focusWeight + fit.style * W().styleWeight) : 0;
+  return { keyScenes: key, writing, scenes, writer, focus: fit.focus, style: fit.style, total, focusId: guidance.focus, styleId: guidance.style };
 }
 
 // ---------------- Writing ----------------

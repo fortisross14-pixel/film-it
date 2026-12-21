@@ -200,7 +200,20 @@ export const TUNING = {
    * The script score is mostly the key scenes, plus how well focus and style suit the film.
    */
   writing: {
-    keyWeight: 0.8, focusWeight: 0.1, styleWeight: 0.1,
+    keyWeight: 0.4, writerWeight: 0.4, focusWeight: 0.1, styleWeight: 0.1,
+    /** How a key scene's writing is scored: writer quality, their feel for the scene's tone, their feel for the style. */
+    sceneQuality: 0.6, sceneTone: 0.2, sceneStyle: 0.2,
+    /** Quality the studio's assigned writer aims at, by career level 1–10 (closest writer, with a little luck). */
+    studioQuality: [40, 45, 50, 55, 60, 64, 68, 72, 76, 80],
+    studioJitter: 12,
+    /** Writers you can hire: up to this many quality points above the studio's pick. */
+    hireReach: 18,
+    hireShown: 6,
+    /** Hired fee = budget × share × (quality/100)²; writers you worked with this career are cheaper. */
+    feeShare: 0.05,
+    workedDiscount: 0.25,
+    /** Share of a take's dialogue meter that comes from how well the scene was written. */
+    dialogueLines: 0.2,
     /** Fit 0–100 of each focus and style per genre. */
     focusFit: {
       dialogue: { drama: 95, romance: 85, comedy: 75, thriller: 65, scifi: 50, fantasy: 45, horror: 40, action: 35 },
@@ -489,8 +502,8 @@ export const TUNING = {
   },
   premiere: {
     /** Rating factor weights (High 3 / Medium 2 / Low 1, per the requirements table). */
-    publicWeights: { script: 3, star: 3, worst: 3, peak: 1, acting: 2, chemistry: 2, fx: 3, originality: 1, execution: 2 },
-    criticsWeights: { script: 2, star: 1, worst: 2, peak: 3, acting: 3, chemistry: 3, fx: 1, originality: 2, execution: 2 },
+    publicWeights: { script: 4, star: 3, worst: 3, peak: 1, acting: 2, chemistry: 2, fx: 3, originality: 1, execution: 2 },
+    criticsWeights: { script: 3, star: 1, worst: 2, peak: 3, acting: 3, chemistry: 3, fx: 1, originality: 2, execution: 2 },
     /** FX matter to the public only as much as the genre cares (vfx/sfx weight); below this they count as Low. */
     fxPublicMinWeight: 0.3,
     /** Boredom: (filler share − free share) × this, off each rating. Some filler is normal. */

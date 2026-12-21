@@ -217,7 +217,8 @@ describe('requirements & finish', () => {
   });
 });
 
-import { FOCUSES, STYLES, fullScriptStale, guidanceFit, scriptScore, writeFullScript, writerChoice } from '../src/engine/screenplay';
+import { FOCUSES, STYLES, currentWriter, fullScriptStale, guidanceFit, hireWriter, hireableWriters, sceneWriting, scriptScore, studioWriter, writeFullScript, writerChoice, writerFee } from '../src/engine/screenplay';
+import { writerById } from '../src/engine/data/writers';
 
 describe('screenwriter (full script from key scenes)', () => {
   it('fits guidance to the genre; the writer on their own picks a decent but not the best choice', () => {
@@ -243,12 +244,12 @@ describe('screenwriter (full script from key scenes)', () => {
     const edited = ok(removeBeat(a, a.scenes[0].id, 0));
     expect(fullScriptStale(edited)).toBe(true);
   });
-  it('scores 80% key scenes + 10% focus + 10% style, and good guidance beats bad', () => {
+  it('scores 40% key scenes + 40% writing + 10% focus + 10% style, and good guidance beats bad', () => {
     const f = dramaScript();
     const good = scriptScore(f, undefined, 1, { focus: 'emotion', style: 'naturalistic' });
     const bad = scriptScore(f, undefined, 1, { focus: 'action', style: 'pulpy' });
     expect(good.keyScenes).toBe(scriptQuality(f).total);
-    expect(good.total).toBe(Math.round(good.keyScenes * 0.8 + good.focus * 0.1 + good.style * 0.1));
+    expect(good.total).toBe(Math.round(good.keyScenes * 0.4 + good.writing * 0.4 + good.focus * 0.1 + good.style * 0.1));
     expect(good.total).toBeGreaterThan(bad.total);
   });
   it('locking writes the full script if missing or stale and stores the blended score', () => {
@@ -261,5 +262,44 @@ describe('screenwriter (full script from key scenes)', () => {
     const locked = ok(finishScript(stale));
     expect(locked.fullScript!.focus).toBe('emotion');
     expect(fullScriptStale({ ...locked, phase: 'script' })).toBe(false);
+  });
+});
+
+describe('screenwriters', () => {
+  it('the studio assigns a writer by level; you can hire a better one for a fee', () => {
+    const f = dramaScript();
+    const studio = studioWriter(f);
+    expect(studioWriter(f)).toBe(studio);
+    const pool = hireableWriters(f);
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.every((x) => x.quality <= studio.quality + 18)).toBe(true);
+    const best = pool[0];
+    const fee = writerFee(f, best);
+    expect(fee).toBeGreaterThan(0);
+    expect(writerFee(f, best, true)).toBeLessThan(fee);
+    const hired = ok(hireWriter(f, best.id, fee));
+    expect(currentWriter(hired).id).toBe(best.id);
+    expect(currentWriter(ok(hireWriter(hired, undefined)))).toBe(studio);
+    const locked = ok(finishScript(hired));
+    expect(locked.writerId).toBe(best.id);
+    expect(locked.ledger.some((e) => e.label.startsWith('Screenwriter') && e.amount === fee)).toBe(true);
+  });
+  it('scene writing rewards quality and the writer\'s feel for tone and style', () => {
+    const f = dramaScript();
+    const elena = writerById('elenaSubtext')!, ted = writerById('tedLoglines')!;
+    const sad = { tone: 'sad' as const };
+    expect(sceneWriting(f, sad, elena, 'naturalistic')).toBeGreaterThan(sceneWriting(f, sad, ted, 'naturalistic'));
+    expect(sceneWriting(f, sad, elena, 'naturalistic')).toBeGreaterThan(sceneWriting(f, sad, elena, 'pulpy'));
+    expect(sceneWriting(f, { tone: 'sad' }, elena, 'dark')).toBeGreaterThan(sceneWriting(f, { tone: 'happy' }, elena, 'dark'));
+  });
+  it('a better writer raises the script score and makes the old draft out of date', () => {
+    const f = ok(writeFullScript(dramaScript(), 'emotion', 'naturalistic'));
+    const top = ok(hireWriter(f, 'elenaSubtext', 100));
+    expect(fullScriptStale(top)).toBe(true);
+    expect(scriptScore(top).total).toBeGreaterThan(scriptScore(ok(hireWriter(f, 'tedLoglines', 10))).total);
+  });
+  it('the writer on their own picks their favourite style', () => {
+    const f = ok(hireWriter(dramaScript(), 'louFadein', 10));
+    expect(writerChoice(f).style).toBe('dark');
   });
 });
