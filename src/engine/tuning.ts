@@ -566,6 +566,18 @@ export const TUNING = {
     sleeperBonus: 0.08,
     /** Word of mouth: a rare surprise hit (chance per film with at least minPublic audience). */
     wordOfMouth: { chance: 0.05, minPublic: 62, audience: 9, critics: 5, legs: 0.08 },
+    /**
+     * Breakouts: luck at release, apart from the film's overall quality.
+     * standout: one outstanding strength (acting, script, chemistry ≥ at) wins over audiences;
+     * critics: a bold or brilliantly made film wins over critics; phenomenon: a viral moment
+     * fills cinemas; buried: a rival blockbuster steals the opening.
+     */
+    breakouts: {
+      standout: { at: 80, chance: 0.3, maxPublic: 76, audience: 9 },
+      critics: { originalityAt: 78, executionAt: 84, chance: 0.25, maxCritics: 80, critics: 9 },
+      phenomenon: { chance: 0.04, opening: 1.8, legs: 0.06 },
+      buried: { chance: 0.04, opening: 0.6 },
+    },
     /** Box office score: 100 × (gross / target)^exp × atTarget/100, capped. */
     boxOfficeAtTarget: 80,
     boxOfficeExp: 0.6,

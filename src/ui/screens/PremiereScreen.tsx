@@ -167,6 +167,9 @@ export function PremiereScreen() {
               </div>
               {shown(3) ? <WeekChart weekly={r.weekly} /> : <p className="muted small">Opening weekend coming up…</p>}
               {shown(3) && <p className="small muted">Opening weekend {money(r.openingWeekend)}{r.boxOffice < film.contract.budget ? ' · it did not earn back its budget' : ''}</p>}
+              {shown(3) && (r.breakouts ?? []).map((b) => (
+                <p key={b.kind} className={`breakout ${b.kind === 'buried' ? 'bad' : 'good'}`}><strong>{b.kind === 'buried' ? 'Bad luck!' : b.kind === 'phenomenon' ? 'Phenomenon!' : 'Breakout!'}</strong> {b.text}</p>
+              ))}
             </div>
 
             {shown(5) && (

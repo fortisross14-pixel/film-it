@@ -1,7 +1,7 @@
 // Premiere: buzz, public & critics ratings, box office run, festivals and awards.
 // Then the grade (grade.ts) and delivering the film back to the base (rewards).
 
-import type { Actor, Film, FilmRecord, FilmResults, Profile, Role } from './types';
+import type { Actor, Breakout, Film, FilmRecord, FilmResults, Profile, Role } from './types';
 import type { Rng } from './rng';
 import { TUNING } from './tuning';
 import { actionById } from './data/actions';
@@ -106,6 +106,21 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
     publicRating = Math.round(clamp(publicRating + W.audience));
     criticsRating = Math.round(clamp(criticsRating + W.critics));
   }
+  // Breakouts: one outstanding strength can carry a so-so film with audiences or critics.
+  const B = T.breakouts;
+  const breakouts: Breakout[] = [];
+  const strengths: [string, number][] = [['acting', factors.acting], ['script', factors.script], ['chemistry', factors.chemistry]];
+  const [bestKey, bestVal] = strengths.reduce((a, b) => (b[1] > a[1] ? b : a));
+  if (bestVal >= B.standout.at && publicRating <= B.standout.maxPublic && rng.chance(B.standout.chance)) {
+    publicRating = Math.round(clamp(publicRating + B.standout.audience));
+    const star = [...film.roles].filter((r) => r.actor).sort((a, b) => (b.actor!.acting - a.actor!.acting))[0]?.actor?.name;
+    breakouts.push({ kind: 'standout', text: bestKey === 'acting' && star ? `Audiences fall for ${star}'s performance: people go back to see it twice.`
+      : bestKey === 'script' ? 'Audiences quote the dialogue everywhere: the script carries the film.' : 'The chemistry between the leads is the talk of the summer.' });
+  }
+  if ((factors.originality >= B.critics.originalityAt || factors.execution >= B.critics.executionAt) && criticsRating <= B.critics.maxCritics && rng.chance(B.critics.chance)) {
+    criticsRating = Math.round(clamp(criticsRating + B.critics.critics));
+    breakouts.push({ kind: 'critics', text: factors.originality >= B.critics.originalityAt ? 'Critics champion its originality: "unlike anything else this year".' : 'Critics single out the craft: "a lesson in filmmaking".' });
+  }
   const festivalCut = darling * TUNING.directors.festivalThresholdCut + (perks.includes('festivalDarling') ? TUNING.titles.festivalCut : 0);
   const festivalOdds = (kind.festival ?? 1) * rel.festival;
 
@@ -121,10 +136,22 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   const c = film.contract;
   const opening = c.budget * T.openingShare * T.genreMarket[c.genre] * T.ratingMarket[c.rating]
     * (T.openingBuzzBase + buzz / 100) * (T.criticsEffectBase + criticsRating * T.criticsEffectPer)
-    * pe.opening * TUNING.marketing.openingMult[level] * fx.opening * (kind.opening ?? 1) * rel.opening;
+    * pe.opening * TUNING.marketing.openingMult[level] * fx.opening * (kind.opening ?? 1) * rel.opening * fate();
+  function fate(): number {
+    if (rng.chance(B.phenomenon.chance)) {
+      breakouts.push({ kind: 'phenomenon', text: rng.pick(['A scene goes viral overnight: everyone has to see it.', 'A trend on social media sends crowds to the cinema.', 'A talk-show rant about the film backfires: sold-out screenings.', 'The trailer becomes the most-watched of the year.']) });
+      return B.phenomenon.opening;
+    }
+    if (rng.chance(B.buried.chance)) {
+      breakouts.push({ kind: 'buried', text: rng.pick(['A monster blockbuster opened the same weekend and took every screen.', 'A heatwave kept audiences away from cinemas on opening weekend.', 'A big sports final emptied the cinemas on opening night.']) });
+      return B.buried.opening;
+    }
+    return 1;
+  }
   let retention = T.retentionBase + publicRating * T.retentionPerPublic + rel.legs;
   if (c.budget <= T.sleeperBudgetMax && publicRating >= T.sleeperPublicMin) retention += T.sleeperBonus;
   if (surprise) retention += W.legs;
+  if (breakouts.some((b) => b.kind === 'phenomenon')) retention += B.phenomenon.legs;
   const weekly: number[] = [];
   let week = opening * 1.5;
   for (let i = 0; i < T.runWeeks; i++) {
@@ -154,6 +181,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
     buzz, publicRating, criticsRating, factors, boredom: Math.round(fillerShare * 100), overproduction: post.overproduction,
     openingWeekend: Math.round(opening), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails, awardSeason: season,
     ...(surprise ? { wordOfMouth: true } : {}),
+    ...(breakouts.length ? { breakouts } : {}),
   };
 }
 

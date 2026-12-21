@@ -211,3 +211,22 @@ describe('word of mouth', () => {
     } finally { W.minPublic = min; }
   });
 });
+
+describe('breakouts', () => {
+  it('luck at release: viral hits, buried openings, standout strengths', () => {
+    const f0 = premiereProfile('drama', 8000).activeFilm!;
+    const f: Film = { ...f0, scriptQuality: 92 };
+    const runs = Array.from({ length: 300 }, (_, i) => computeResults(createRng(i + 7), f));
+    const kinds = runs.flatMap((r) => (r.breakouts ?? []).map((b) => b.kind));
+    expect(kinds).toContain('phenomenon');
+    expect(kinds).toContain('buried');
+    expect(kinds).toContain('standout');
+    const share = runs.filter((r) => r.breakouts?.some((b) => b.kind === 'phenomenon' || b.kind === 'buried')).length / runs.length;
+    expect(share).toBeGreaterThan(0.03);
+    expect(share).toBeLessThan(0.15);
+    const viral = runs.filter((r) => r.breakouts?.some((b) => b.kind === 'phenomenon'));
+    const plain = runs.filter((r) => !r.breakouts?.length);
+    const avgBo = (xs: typeof runs) => xs.reduce((a, r) => a + r.boxOffice, 0) / xs.length;
+    expect(avgBo(viral)).toBeGreaterThan(avgBo(plain) * 1.4);
+  });
+});

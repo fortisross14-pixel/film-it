@@ -486,7 +486,12 @@ export interface FilmResults {
   awardSeason?: import('./awards').AwardEntry[];
   /** Word of mouth turned it into a surprise hit. */
   wordOfMouth?: boolean;
+  /** Twists of fate at release: a standout strength, a viral moment, a rival blockbuster… */
+  breakouts?: Breakout[];
 }
+
+export type BreakoutKind = 'standout' | 'critics' | 'phenomenon' | 'buried';
+export interface Breakout { kind: BreakoutKind; text: string }
 
 export interface GradeReport {
   components: Record<GradeComponent, number>;

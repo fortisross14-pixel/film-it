@@ -407,3 +407,4 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .awards-night .chip.odds-long { background: #c9c2b6; }
 .awards-night .chip.odds-out { background: transparent; color: #a89f92; padding-left: 0; }
 .awards-night .chip.win { background: var(--gold, #c9a227); color: #1a1411; }
+.breakout { margin: 6px 0 0; font-size: .9rem; }
