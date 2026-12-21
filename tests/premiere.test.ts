@@ -1,7 +1,6 @@
 import { levelWeights } from '../src/engine/contracts';
-import { postProfile } from './helpers';
+import { premiereProfile } from './helpers';
 import type { Film, FilmResults, Profile } from '../src/engine/types';
-import { finishPost } from '../src/engine/post';
 import { computeResults, deliverFilm, ratingFactors, runPremiere, type PremiereResult } from '../src/engine/premiere';
 import { boxOfficeScore, gradeFilm } from '../src/engine/grade';
 import { createRng } from '../src/engine/rng';
@@ -9,12 +8,6 @@ import { TUNING } from '../src/engine/tuning';
 
 const okR = (r: PremiereResult): Profile => { if (!r.ok) throw new Error(r.reason); return r.profile; };
 
-function premiereProfile(genre: 'thriller' | 'drama' = 'thriller', budget = 25000): Profile {
-  const p = postProfile(genre, budget);
-  const r = finishPost(p.activeFilm!);
-  if (!r.ok) throw new Error(r.reason);
-  return { ...p, activeFilm: r.film };
-}
 
 const results = (over: Partial<FilmResults> = {}): FilmResults => ({
   buzz: 50, publicRating: 70, criticsRating: 70, factors: {}, boredom: 10, overproduction: 0, openingWeekend: 0, weekly: [],

@@ -302,7 +302,11 @@ button.icon { min-width: 44px; padding: 0 8px; }
 .fit-Genrematch, .fit-Yourgenre { color: var(--good); }
 .fit-Faroffgenre { color: var(--bad); }
 .cut-detail { padding: 6px 4px; }
-.save-error { position: sticky; top: 0; z-index: 50; background: #5a1f1f; color: #fff; padding: 8px 16px; font-weight: 600; }
+.save-error { position: sticky; top: 0; z-index: 50; background: #5a1f1f; color: #fff; padding: 8px 16px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.save-error-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+.save-error-actions button { padding: 4px 10px; min-height: 0; }
+.save-state { font-size: .85rem; }
+.save-state.ok { color: #2f6b3a; } .save-state.bad { color: #9e2f2a; }
 
 /* ---- Audit fixes: focus, settings, feedback tiers, reduced motion ---- */
 :focus-visible { outline: 3px solid #8be9fd; outline-offset: 2px; }

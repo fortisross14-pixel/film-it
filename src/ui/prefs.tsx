@@ -6,6 +6,7 @@ import { useContext, useEffect, useState } from 'react';
 import { Sheet } from './components/ui';
 import { InstallButton } from './pwa';
 import { GameCtx } from './store';
+import { downloadSave } from './persist';
 
 export interface Prefs {
   textScale: number; // 1, 1.25, 1.5, 2
@@ -37,6 +38,8 @@ export function SettingsButton() {
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(read);
   const game = useContext(GameCtx);
+  const [quitting, setQuitting] = useState(false);
+  const [quitError, setQuitError] = useState(false);
   useEffect(() => {
     applyPrefs(prefs);
     try {
@@ -52,7 +55,22 @@ export function SettingsButton() {
         <Sheet title="Menu" onClose={() => setOpen(false)}>
           <div className="stack">
             <InstallButton className="wide" />
-            {game?.profile && <button className="wide" onClick={() => { setOpen(false); game.close(); }}>Save &amp; quit to title</button>}
+            {game?.profile && (
+              <>
+                <button className="wide" disabled={quitting} onClick={async () => {
+                  setQuitting(true);
+                  const ok = await game.quit();
+                  setQuitting(false);
+                  if (ok) setOpen(false);
+                  else setQuitError(true);
+                }}>{quitting ? 'Saving…' : 'Save & quit to title'}</button>
+                {quitError && (
+                  <p className="bad small">The save could not be written, so you were not sent to the title (you would lose progress). Export the save, then try again.</p>
+                )}
+                <SaveState />
+                <button className="wide" onClick={() => downloadSave(game.profile!)}>Export save file</button>
+              </>
+            )}
             <div className="section-label">Text size</div>
             <div className="seg">
               {[1, 1.25, 1.5, 2].map((s) => (
@@ -67,7 +85,7 @@ export function SettingsButton() {
                 </button>
               ))}
             </div>
-            <p className="small muted">Your game saves automatically after every action.</p>
+            <p className="small muted">Your game saves automatically after every action. Export a save file now and then to keep a copy of your studio.</p>
           </div>
         </Sheet>
       )}
@@ -77,3 +95,13 @@ export function SettingsButton() {
 
 // Apply stored prefs before first paint.
 if (typeof document !== 'undefined') applyPrefs(read());
+
+/** "Saved 12:04" / "Saving…" / "Not saved". */
+export function SaveState() {
+  const game = useContext(GameCtx);
+  const s = game?.saveStatus;
+  if (!s || s.kind === 'idle') return null;
+  if (s.kind === 'saving') return <span className="save-state">Saving…</span>;
+  if (s.kind === 'saved') return <span className="save-state ok">✓ Saved {new Date(s.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>;
+  return <span className="save-state bad">⚠ Not saved</span>;
+}

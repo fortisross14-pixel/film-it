@@ -1,3 +1,4 @@
+import { finishPost } from '../src/engine/post';
 // Builds films up to a given phase through the real engine, for tests.
 import { newProfile, startFilm } from '../src/engine/profile';
 import type { Film, GenreId, Profile, Tone } from '../src/engine/types';
@@ -47,4 +48,12 @@ export function postProfile(genre: GenreId = 'thriller', budget = 25000): Profil
     p = okP(chooseVersion(p, p.activeFilm!.shooting!.pending!.versions[0].id));
   });
   return okP(wrapShooting(p));
+}
+
+/** Post locked: film ready for the premiere. */
+export function premiereProfile(genre: GenreId = 'thriller', budget = 25000): Profile {
+  const p = postProfile(genre, budget);
+  const r = finishPost(p.activeFilm!);
+  if (!r.ok) throw new Error(r.reason);
+  return { ...p, activeFilm: r.film };
 }

@@ -517,6 +517,8 @@ export interface ParkedCareer {
 
 export interface Profile {
   version: number;
+  /** Save revision: goes up by one every time the studio is saved. Detects a newer save from another tab. */
+  rev?: number;
   name: string;
   createdAt: number;
   seed: number; // advances as content is generated
