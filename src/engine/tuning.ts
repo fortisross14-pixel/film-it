@@ -244,6 +244,8 @@ export const TUNING = {
   },
   /** Poster art tier from the premiere: a masterpiece gets its own painting, a flop the plain drawn poster. */
   /** plainBelow: a flop's rating. Budgets ($K) below lowBelow get the small-production poster art, below midBelow the mid-size art. */
+  /** Box-office targets rise with commercial reputation above `from` (60 = on target), by perPoint per point. */
+  expectations: { from: 60, perPoint: 0.012 },
   posters: { plainBelow: 45, lowBelow: 7_000, midBelow: 40_000 },
   /**
    * Flagship projects: a top contract offered to a director with a record (films made) and the
@@ -256,13 +258,17 @@ export const TUNING = {
    * classic. Their sequels come back on later boards, in any career, with legacy hype.
    */
   legacy: {
-    masterpiece: { criticsAt: 85, audienceAt: 80, winsAt: 2, boxOfficeRatio: 3 },
+    /**
+     * A film becomes a masterpiece (B or better) with acclaim (critics AND audience), several awards,
+     * or a runaway hit that critics respect. Sequels and classics need seriesExtra more acclaim, and no box-office route.
+     */
+    masterpiece: { criticsAt: 87, audienceAt: 84, winsAt: 2, boxOfficeRatio: 4, cultCritics: 72, seriesExtra: 3 },
     offerChance: 0.3, minCareerFilms: 1,
     budgetMult: 1.3, targetMult: 1.15, feeMult: 1.4,
     buzz: 12, openingMult: 1.2, classicBuzz: 6, returningLeadPoints: 5,
   },
   flagship: {
-    minFilms: 4, minConfidence: 80, levelUp: 1, budget: 1.4, fee: 1.6,
+    minFilms: 4, minConfidence: 80, minPastCareers: 2, levelUp: 1, budget: 1.4, fee: 1.6,
     goals: {
       awards: { criticsMin: 80, points: 8 },
       record: { boxOfficeMult: 2, points: 8 },
@@ -534,6 +540,8 @@ export const TUNING = {
     sleeperBudgetMax: 12_000,
     sleeperPublicMin: 75,
     sleeperBonus: 0.08,
+    /** Word of mouth: a rare surprise hit (chance per film with at least minPublic audience). */
+    wordOfMouth: { chance: 0.05, minPublic: 62, audience: 9, critics: 5, legs: 0.08 },
     /** Box office score: 100 × (gross / target)^exp × atTarget/100, capped. */
     boxOfficeAtTarget: 80,
     boxOfficeExp: 0.6,

@@ -197,6 +197,10 @@ export interface BoardOptions {
   /** Films made in this career and studio confidence: open flagship projects. */
   films?: number;
   confidence?: number;
+  /** Commercial reputation 0–100 (60 = hits its targets): proven hit-makers face higher box-office targets. */
+  commercialRep?: number;
+  /** Careers finished before this one: flagships only open once the studio has some history. */
+  pastCareers?: number;
   /** The last film was a flagship: the next board doesn't offer another straight away. */
   lastFlagship?: boolean;
   /** The studio's lasting franchises: flagships continue classics already made. */
@@ -356,18 +360,21 @@ export function generateBoard(rng: Rng, o: BoardOptions): Contract[] {
 
   // Flagship: a director with a record and the studios' trust gets a top project, on top of the rest.
   const F = TUNING.flagship;
-  if ((o.films ?? 0) >= F.minFilms && (o.confidence ?? 0) >= F.minConfidence && !o.lastFlagship) {
+  if ((o.films ?? 0) >= F.minFilms && (o.confidence ?? 0) >= F.minConfidence && (o.pastCareers ?? 0) >= F.minPastCareers && !o.lastFlagship) {
     const f = flagshipContract(rng, level, o);
     board.splice(1, 0, withClassic(rng, f, f.level, o));
   }
 
   // Box Office King: studios trust you with more money.
   const kingMult = o.perks?.includes('boxOfficeKing') ? TUNING.titles.boxOfficeKingBudget : 1;
+  // Studios expect more from a director who keeps beating their numbers.
+  const E = TUNING.expectations;
+  const expect = 1 + Math.max(0, (o.commercialRep ?? E.from) - E.from) * E.perPoint;
   return board.map((c) => {
-    const scaled = kingMult === 1 || c.locked ? c : {
+    const scaled = (kingMult === 1 && expect === 1) || c.locked ? c : {
       ...c,
       budget: roundTo(c.budget * kingMult, 500),
-      boxOfficeTarget: roundTo(c.boxOfficeTarget * kingMult, 500),
+      boxOfficeTarget: roundTo(c.boxOfficeTarget * kingMult * expect, 500),
       marketing: roundTo((c.marketing ?? 0) * kingMult, 100),
     };
     return { ...scaled, pitch: { why: scaled.pitch?.why ?? '', you: youLine(scaled, o) } };

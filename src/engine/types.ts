@@ -482,6 +482,8 @@ export interface FilmResults {
   marketing?: MarketingLevel;
   /** Per award: who was nominated and who won (rival films included). */
   awardDetails?: { category: string; nominees: string[]; winner: string }[];
+  /** Word of mouth turned it into a surprise hit. */
+  wordOfMouth?: boolean;
 }
 
 export interface GradeReport {

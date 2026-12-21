@@ -24,6 +24,8 @@ import { assignPortraits } from '../../src/engine/portraits';
 import { createRng } from '../../src/engine/rng';
 import { TUNING } from '../../src/engine/tuning';
 import { spent } from '../../src/engine/script';
+import { FOCUSES, STYLES, guidanceFit, hireWriter, hireableWriters, scriptScore, studioWriter, writeFullScript, writerFee } from '../../src/engine/screenplay';
+import { isMasterpiece } from '../../src/engine/franchise';
 
 export type Bot = 'careful' | 'average' | 'naive';
 
@@ -109,6 +111,16 @@ export function writeScript(p: Profile, bot: Bot): Profile {
       f = ok(placeScene(f, sl.sceneId, Math.round(cursor)), 'place').film;
       cursor += sl.minutes + gap;
     }
+  }
+  // The careful bot hires the best writer it can afford (≤3% of budget) and briefs them for the genre.
+  if (bot === 'careful') {
+    const known = p.filmography.filter((r) => r.careerId === f.careerId && r.film.writerId).map((r) => r.film.writerId!);
+    const pick = hireableWriters(f, known).find((w) => writerFee(f, w, known.includes(w.id)) <= f.contract.budget * 0.03);
+    if (pick && pick.quality > studioWriter(f).quality) f = ok(hireWriter(f, pick.id, writerFee(f, pick, known.includes(pick.id))), 'writer').film;
+    const best = <T extends string>(ids: T[], fit: (id: T) => number) => [...ids].sort((a, b) => fit(b) - fit(a))[0];
+    const focus = best(FOCUSES.map((x) => x.id), (x) => guidanceFit(f, x, 'classic').focus);
+    const style = best(STYLES.map((x) => x.id), (x) => scriptScore(f, undefined, 1, { focus, style: x }).total);
+    f = ok(writeFullScript(f, focus, style), 'full script').film;
   }
   const d = directorById(f.directorId);
   f = ok(finishScript(f, d, p.directors[f.directorId]?.level ?? 1), 'lock').film;
@@ -216,14 +228,14 @@ export interface FilmLog {
   bot: Bot; genre: string; archetype: string; budget: number; grade: string; score: number; satisfaction: number;
   audience: number; critics: number; boRatio: number; spentRatio: number; weeksLate: number; noms: number; wins: number;
   script: number; casting: number; cut: number; poster: number; money: number; pay: { fee: number; boxOffice: number; rating: number; awards: number }; level: number; sequel: boolean;
-  components: Record<string, number>; missed: number; factors: Record<string, number>; missedList: string[]; awards: string[]; winList: string[]; film: number; costs?: Record<string, number>;
+  components: Record<string, number>; masterpiece: boolean; surprise: boolean; flagship: boolean; classic: boolean; missed: number; factors: Record<string, number>; missedList: string[]; awards: string[]; winList: string[]; film: number; costs?: Record<string, number>;
 }
 
 /** Play one film from the current board; returns the new profile and a log line. */
 export function playFilm(p: Profile, bot: Bot): { profile: Profile; log: FilmLog } {
   const d = directorById(p.career!.directorId);
   const board = p.contractBoard.filter((c) => !c.locked);
-  const pickScore = (c: Contract) => (c.sequelOf ? 50 : 0) + Math.max(0, ...(d.genreAffinity.length ? d.genreAffinity.map((g) => genreCloseness(g, c.genre)) : [0.5])) * 10 - c.difficulty;
+  const pickScore = (c: Contract) => (c.tag === 'flagship' ? 80 : 0) + (c.sequelOf ? 50 : 0) + Math.max(0, ...(d.genreAffinity.length ? d.genreAffinity.map((g) => genreCloseness(g, c.genre)) : [0.5])) * 10 - c.difficulty;
   const contract = bot !== 'naive' ? board.sort((a, b) => pickScore(b) - pickScore(a))[0] : board[0];
   p = ok(startFilm(p, contract.id), 'start').profile;
   p = writeScript(p, bot);
@@ -239,7 +251,8 @@ export function playFilm(p: Profile, bot: Bot): { profile: Profile; log: FilmLog
     boRatio: f.results!.boxOffice / f.contract.boxOfficeTarget, spentRatio: spent(f) / f.contract.budget, weeksLate: rep.weeksLate,
     noms: f.results!.nominations.length, wins: f.results!.wins.length, script: f.scriptQuality ?? 0, casting: f.castingScore ?? 0,
     cut: postSummary(f).cutQuality, poster: f.results!.posterScore ?? 0, money: rep.rewards.total, pay: { fee: rep.rewards.fee, boxOffice: rep.rewards.boxOfficeBonus, rating: rep.rewards.ratingBonus, awards: rep.rewards.awardBonus },
-    level: f.contract.level, sequel: !!f.franchise, components: rep.components, missed: rep.missedReqs.length,
+    level: f.contract.level, sequel: !!f.franchise, components: rep.components,
+    masterpiece: isMasterpiece(f), surprise: !!f.results!.wordOfMouth, flagship: f.contract.tag === 'flagship', classic: !!f.franchise?.classicId, missed: rep.missedReqs.length,
     factors: f.results!.factors, missedList: rep.missedReqs, awards: f.results!.nominations, winList: f.results!.wins, film: (p.career?.films ?? 0) + 1,
     costs: f.ledger.reduce<Record<string, number>>((m, e) => {
       const k = e.label.replace(/^Week \d+: /, '').replace(/:.*$/, '').replace(/ —.*$/, '');

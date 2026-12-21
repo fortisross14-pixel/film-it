@@ -23,7 +23,14 @@ describe('masterpieces', () => {
     expect(isMasterpiece(delivered({ criticsRating: M.criticsAt, publicRating: M.audienceAt }))).toBe(true);
     expect(isMasterpiece(delivered({ wins: ['Best Picture', 'Best Director'] }))).toBe(true);
     const f = delivered();
-    expect(isMasterpiece({ ...f, results: { ...f.results!, boxOffice: f.contract.boxOfficeTarget * M.boxOfficeRatio * 1.3 } })).toBe(true);
+    const hit = { ...f, results: { ...f.results!, boxOffice: f.contract.boxOfficeTarget * M.boxOfficeRatio * 1.3 } };
+    expect(isMasterpiece(hit)).toBe(false); // a runaway hit needs some critical respect
+    expect(isMasterpiece({ ...hit, results: { ...hit.results, criticsRating: M.cultCritics } })).toBe(true);
+    // Sequels need more acclaim and can't get there on box office.
+    const seq = { franchise: { id: 'fr:x', name: 'X', number: 2 } };
+    expect(isMasterpiece({ ...hit, ...seq, results: { ...hit.results, criticsRating: M.cultCritics } })).toBe(false);
+    expect(isMasterpiece({ ...delivered({ criticsRating: M.criticsAt, publicRating: M.audienceAt }), ...seq })).toBe(false);
+    expect(isMasterpiece({ ...delivered({ criticsRating: M.criticsAt + M.seriesExtra, publicRating: M.audienceAt + M.seriesExtra }), ...seq })).toBe(true);
     expect(isMasterpiece(delivered({ criticsRating: 95, publicRating: 95 }, 'C'))).toBe(false);
   });
 
@@ -103,7 +110,7 @@ describe('legacy sequels', () => {
 
 describe('classic flagships', () => {
   const flagship = (seed: number, franchises?: Franchise[]) =>
-    generateBoard(createRng(seed), { level: 4, films: 6, confidence: 95, mastery: { horror: 60 }, franchises }).find((c) => c.tag === 'flagship')!;
+    generateBoard(createRng(seed), { level: 4, films: 6, confidence: 95, mastery: { horror: 60 }, franchises, pastCareers: TUNING.flagship.minPastCareers }).find((c) => c.tag === 'flagship')!;
 
   it('are classic properties of the genre, with their own art', () => {
     const f = flagship(1);

@@ -94,13 +94,21 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
     return audience ? top(x, T.publicKnee, T.publicTopScale) : top(x, T.ratingKnee, T.ratingTopScale);
   };
   const showman = specialtyScale(directorById(film.directorId), 'crowd', 1);
-  const publicRating = Math.round(clamp(curve(rate(factors, publicWeights), true) - boredom * T.boredomPublic + charming * 2 + showman * TUNING.crowd.publicBonus + noise()));
+  let publicRating = Math.round(clamp(curve(rate(factors, publicWeights), true) - boredom * T.boredomPublic + charming * 2 + showman * TUNING.crowd.publicBonus + noise()));
   const rel = releasePlan(film);
   const darling = specialtyScale(directorById(film.directorId), 'festival', 1);
   const kind = kindById(film.contract.kind)?.fx ?? {};
   const perks = film.perks ?? [];
-  const criticsRating = Math.round(clamp(curve(rate(factors, T.criticsWeights)) - boredom * T.boredomCritics - post.overproduction + noise()
+  let criticsRating = Math.round(clamp(curve(rate(factors, T.criticsWeights)) - boredom * T.boredomCritics - post.overproduction + noise()
     + darling * TUNING.directors.festivalCritics + fx.critics + (kind.critics ?? 0) + (perks.includes('auteur') ? TUNING.titles.auteurCritics : 0) + (film.eventFx?.critics ?? 0) + rel.critics));
+  // Word of mouth: now and then a decent film catches fire. Audiences adore it, critics take
+  // another look, and it plays for weeks. A rare, happy surprise at any stage of a career.
+  const W = T.wordOfMouth;
+  const surprise = publicRating >= W.minPublic && rng.chance(W.chance);
+  if (surprise) {
+    publicRating = Math.round(clamp(publicRating + W.audience));
+    criticsRating = Math.round(clamp(criticsRating + W.critics));
+  }
   const festivalCut = darling * TUNING.directors.festivalThresholdCut + (perks.includes('festivalDarling') ? TUNING.titles.festivalCut : 0);
   const festivalOdds = (kind.festival ?? 1) * rel.festival;
 
@@ -119,6 +127,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
     * pe.opening * TUNING.marketing.openingMult[level] * fx.opening * (kind.opening ?? 1) * rel.opening;
   let retention = T.retentionBase + publicRating * T.retentionPerPublic + rel.legs;
   if (c.budget <= T.sleeperBudgetMax && publicRating >= T.sleeperPublicMin) retention += T.sleeperBonus;
+  if (surprise) retention += W.legs;
   const weekly: number[] = [];
   let week = opening * 1.5;
   for (let i = 0; i < T.runWeeks; i++) {
@@ -185,6 +194,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   return {
     buzz, publicRating, criticsRating, factors, boredom: Math.round(fillerShare * 100), overproduction: post.overproduction,
     openingWeekend: Math.round(opening), weekly, boxOffice, nominations, wins, awardDrivers, posterScore: poster.total, marketing: level, awardDetails,
+    ...(surprise ? { wordOfMouth: true } : {}),
   };
 }
 

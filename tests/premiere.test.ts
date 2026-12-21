@@ -190,3 +190,24 @@ describe('posterTier', () => {
     expect(posterTier({ contract, results: { criticsRating: 40, publicRating: 35 } as never })).toBe('plain');
   });
 });
+
+import { computeResults as cr } from '../src/engine/premiere';
+import { createRng as rngOf } from '../src/engine/rng';
+import { postProfile as pp } from './helpers';
+describe('word of mouth', () => {
+  it('now and then a decent film becomes a surprise hit', () => {
+    const f = pp('drama').activeFilm!;
+    const W = (TUNING.premiere as unknown as { wordOfMouth: { minPublic: number; audience: number } }).wordOfMouth;
+    const plain = cr(rngOf(1), f).publicRating;
+    // This test film is too weak for word of mouth: none happen.
+    expect(Array.from({ length: 100 }, (_, i) => cr(rngOf(i + 1), f)).some((r) => r.wordOfMouth)).toBe(plain >= W.minPublic);
+    const min = W.minPublic;
+    W.minPublic = 0;
+    try {
+      const runs = Array.from({ length: 300 }, (_, i) => cr(rngOf(i + 1), f));
+      const hits = runs.filter((r) => r.wordOfMouth);
+      expect(hits.length).toBeGreaterThan(0);
+      expect(hits.length / runs.length).toBeLessThan(0.15);
+    } finally { W.minPublic = min; }
+  });
+});

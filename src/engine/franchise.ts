@@ -76,9 +76,13 @@ export function isMasterpiece(film: Pick<Film, 'grade' | 'results' | 'contract' 
   const r = film.results;
   if (!r || !film.grade || ORDER.indexOf(film.grade) > 1) return false;
   const M = TUNING.legacy.masterpiece;
-  return (r.criticsRating >= M.criticsAt && r.publicRating >= M.audienceAt)
+  // Franchise films (sequels, classics) ride their fans' hype: they need better reviews and can't
+  // become masterpieces on box office alone.
+  const series = !!film.franchise && ((film.franchise.number ?? 1) > 1 || !!film.franchise.classicId);
+  const bar = series ? M.seriesExtra : 0;
+  return (r.criticsRating >= M.criticsAt + bar && r.publicRating >= M.audienceAt + bar)
     || r.wins.length >= M.winsAt
-    || r.boxOffice >= effectiveBoxOfficeTarget(film as Film) * M.boxOfficeRatio;
+    || (!series && r.boxOffice >= effectiveBoxOfficeTarget(film as Film) * M.boxOfficeRatio && r.criticsRating >= M.cultCritics);
 }
 
 /** The poster art set for a budget ($K): small, mid-size or big productions. */

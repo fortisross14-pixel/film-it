@@ -494,3 +494,15 @@ From an outside game-design audit; the engine stays pure, numbers in `tuning.ts`
 - Lasting franchises (`Profile.franchises`): classics made and masterpieces (B+ and a standout result) are kept
   across careers. Their sequels come back on later boards with legacy hype; the title keeps the series name and
   the player writes what follows it.
+
+## Balance: progression across careers
+
+Targets (guarded by `tests/balance.progression.test.ts`, bots play 10 careers on one studio):
+- A first career almost never makes a masterpiece; average play makes them rarely, ever.
+- Flagship ("big movie") projects open from the third career (`flagship.minPastCareers`).
+- A strong director finds a first masterpiece after a few careers (typically 2–7), then a few per career.
+- Masterpieces: B or better plus acclaim (critics 87 + audience 84), 2 awards, or a runaway hit (4× target)
+  with critics 72+. Sequels and classics need +3 acclaim and have no box-office route (no hype chains).
+- Box-office targets rise with commercial reputation (`expectations`), so beating them stays a challenge.
+- Word of mouth: ~5% of decent films become surprise hits (audience +9, critics +5, longer run).
+Full report: `SIM=1 npx vitest run tests/progression.sim.test.ts` (writes sim-progression.txt).

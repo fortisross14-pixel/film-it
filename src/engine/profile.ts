@@ -56,7 +56,7 @@ export function refreshBoard(p: Profile): Profile {
     level: c.level, lastGrade: c.lastGrade, genres: p.unlocks.genres, avoidStudios: c.burnedStudios,
     mastery: c.mastery, perks: activePerks(c),
     lastTitle: p.filmography.filter((r) => r.careerId === c.id).at(-1)?.film.title,
-    films: c.films, confidence: c.confidence,
+    films: c.films, confidence: c.confidence, commercialRep: c.rep?.commercial, pastCareers: p.careers.filter((x) => x.id !== c.id && x.status !== 'active').length,
     lastFlagship: p.filmography.filter((r) => r.careerId === c.id).at(-1)?.film.contract.tag === 'flagship',
     franchises: p.franchises,
   }));
