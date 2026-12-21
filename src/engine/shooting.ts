@@ -22,6 +22,7 @@ import { affinityBonus, specialtyScale } from './director';
 import { shootCeiling, underCeiling } from './ceilings';
 import { withRng } from './profile';
 import { applyEvent, rollEvent } from './events';
+import { returningBond } from './franchise';
 import { budgetScale, genreTarget, participants, sceneProfile, spent } from './script';
 
 export type ShootResult = { ok: true; profile: Profile } | { ok: false; reason: string };
@@ -48,7 +49,7 @@ export type WeekAction =
 export function initShooting(film: Film): ShootingState {
   return {
     fatigue: Object.fromEntries(film.roles.map((r) => [r.id, 0])),
-    bond: film.perks?.includes('actorsDirector') ? TUNING.titles.actorsBond : 0,
+    bond: Math.min(100, (film.perks?.includes('actorsDirector') ? TUNING.titles.actorsBond : 0) + returningBond(film)),
     fresh: 0,
     practice: Object.fromEntries(film.scenes.map((s) => [s.id, { pace: 0, dialogue: 0 }])),
     shoots: {},

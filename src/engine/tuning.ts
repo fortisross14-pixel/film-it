@@ -621,6 +621,13 @@ export const TUNING = {
     /** Actors cast while below this star power "remember you": fee discount for that director. */
     discoveredBelow: 35,
     discoveryDiscount: 0.15,
+    /** Working together again (same career): fee discount per past film, more for good ones, capped. */
+    relationPerFilm: 0.05,
+    relationGoodExtra: 0.03,
+    relationMax: 0.2,
+    /** Each returning actor adds cast bond at the start of shooting (capped). */
+    relationBond: 5,
+    relationBondMax: 15,
     creditsKept: 5,
   },
   sequel: {

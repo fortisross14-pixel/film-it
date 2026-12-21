@@ -83,6 +83,7 @@ export function startFilm(p: Profile, contractId: string, directorIdArg?: string
     directorId,
     directorName: p.career?.name ?? p.name,
     directorLevel: p.directors[directorId]?.level ?? 1,
+    careerId: p.career?.id,
     masteryBonus: masteryBonus(p.career, contract.genre),
     perks: activePerks(p.career),
     upgrades: [...p.unlocks.upgrades],

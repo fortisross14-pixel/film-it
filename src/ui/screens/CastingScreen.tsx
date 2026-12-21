@@ -107,7 +107,7 @@ function RoleSheet({ roleId, onApply, onClose, onNext }: {
       <p className="small">Needs <span className="chips-inline">{needList.map((s) => <span key={s} className="chip">{s}</span>)}</span></p>
       {role.actor ? (
         <div className="cards one">
-          <ActorCard actor={role.actor} needs={needs} fit={actorFit(film, role, role.actor)} pay={rolePay(film, role, role.actor)} directorId={film.directorId} />
+          <ActorCard actor={role.actor} needs={needs} fit={actorFit(film, role, role.actor)} pay={rolePay(film, role, role.actor)} directorId={film.directorId} careerId={film.careerId} />
         </div>
       ) : state?.offered.length ? (
         <>
@@ -123,6 +123,7 @@ function RoleSheet({ roleId, onApply, onClose, onNext }: {
                   pay={pay}
                   budgetAfter={left - pay}
                   directorId={film.directorId}
+                  careerId={film.careerId}
                   onCast={() => {
                     if (onApply(castActor(p, roleId, a.id))) onNext(null); // back to the cast overview: what is left, and the budget
                   }}

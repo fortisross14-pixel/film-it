@@ -190,6 +190,8 @@ export interface Actor {
   portrait?: string;
   /** Directors who discovered this actor (fee discount later). */
   discoveredBy?: string[];
+  /** Films made with each career's director: how many, and how many graded A or B. */
+  worked?: Record<string, { films: number; good: number }>;
 }
 
 // ---------- Contract ----------
@@ -461,6 +463,8 @@ export interface Film {
   masteryBonus?: number;
   /** Title perks active when the film started. */
   perks?: string[];
+  /** The career that made it (for actor relationships). */
+  careerId?: string;
   /** Release plan picked during the edit (see marketing.ts RELEASES); default wide. */
   release?: string;
   /** Premiere effects of production events and the release plan: buzz and critics points. */

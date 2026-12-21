@@ -1,3 +1,4 @@
+import { TUNING } from '../../engine/tuning';
 import type { Actor, SkillMap } from '../../engine/types';
 import { SKILLS } from '../../engine/data/actors';
 import { Face } from './Face';
@@ -15,7 +16,7 @@ const TRAIT_TEXT = {
 export const RARITY_LABEL = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' } as const;
 
 export function ActorCard({
-  actor, needs, fit, pay, onCast, compact, budgetLeft, budgetAfter, directorId,
+  actor, needs, fit, pay, onCast, compact, budgetLeft, budgetAfter, directorId, careerId,
 }: {
   actor: Actor;
   /** Skill shares this role needs; the top ones are highlighted. */
@@ -30,6 +31,8 @@ export function ActorCard({
   budgetAfter?: number;
   /** Shows the loyalty badge when this director discovered the actor. */
   directorId?: string;
+  /** Shows "worked together" when this career made films with the actor. */
+  careerId?: string;
 }) {
   const tooExpensive = (pay !== undefined && budgetLeft !== undefined && pay > budgetLeft) || (budgetAfter !== undefined && budgetAfter < 0);
   const top = needs ? SKILLS.filter((s) => needs[s] >= 0.2) : [];
@@ -67,7 +70,10 @@ export function ActorCard({
           )}
         </Details>
       )}
-      {directorId && actor.discoveredBy?.includes(directorId) && <span className="chip win">Remembers you · −15%</span>}
+      {directorId && actor.discoveredBy?.includes(directorId) && <span className="chip win">Discovered by you · −{Math.round(TUNING.actorCareers.discoveryDiscount * 100)}%</span>}
+      {careerId && (actor.worked?.[careerId]?.films ?? 0) > 0 && (
+        <span className="chip win">Worked together ×{actor.worked![careerId].films} · cheaper, bonds faster</span>
+      )}
       {(fit !== undefined || pay !== undefined) && (
         <div className="money-line">
           {fit !== undefined && <span className="fit-pill">Fit <strong className={fit >= 70 ? 'good' : fit < 45 ? 'bad' : ''}>{fit}</strong></span>}

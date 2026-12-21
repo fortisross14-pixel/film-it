@@ -43,13 +43,30 @@ export function updateActorCareers(pool: Actor[], film: Film): Actor[] {
       wins: (a.wins ?? 0) + myWins,
       credits: [{ title: film.title, grade }, ...(a.credits ?? [])].slice(0, A().creditsKept),
       discoveredBy: discovered ? [...(a.discoveredBy ?? []), film.directorId] : a.discoveredBy,
+      worked: film.careerId ? {
+        ...(a.worked ?? {}),
+        [film.careerId]: {
+          films: (a.worked?.[film.careerId]?.films ?? 0) + 1,
+          good: (a.worked?.[film.careerId]?.good ?? 0) + (grade === 'A' || grade === 'B' ? 1 : 0),
+        },
+      } : a.worked,
     };
   });
 }
 
-/** Fee multiplier for an actor this director discovered. */
-export const loyaltyMult = (actor: Actor, directorId: string) =>
-  actor.discoveredBy?.includes(directorId) ? 1 - A().discoveryDiscount : 1;
+/** Past films with this career's director. */
+export const workedWith = (actor: Actor, careerId?: string) => (careerId ? actor.worked?.[careerId] : undefined) ?? { films: 0, good: 0 };
+
+/** Fee multiplier: discovery by this director profile, plus working together again in this career. */
+export function loyaltyMult(actor: Actor, directorId: string, careerId?: string) {
+  const w = workedWith(actor, careerId);
+  const rel = Math.min(A().relationMax, w.films * A().relationPerFilm + w.good * A().relationGoodExtra);
+  return (actor.discoveredBy?.includes(directorId) ? 1 - A().discoveryDiscount : 1) * (1 - rel);
+}
+
+/** Cast bond at the start of shooting from returning collaborators. */
+export const returningBond = (film: Film) => Math.min(A().relationBondMax,
+  film.roles.filter((r) => r.actor && workedWith(r.actor, film.careerId).films > 0).length * A().relationBond);
 
 export function isHit(film: Film): boolean {
   if (!film.grade || !film.results) return false;

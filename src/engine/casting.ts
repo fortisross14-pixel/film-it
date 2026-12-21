@@ -84,7 +84,7 @@ export function actorPay(actor: Actor, role: Role, minutes: number, budget?: num
 }
 
 export function rolePay(film: Film, role: Role, actor: Actor): number {
-  return Math.round(actorPay(actor, role, screenTime(film)[role.id] ?? 0, film.contract.budget).total * loyaltyMult(actor, film.directorId));
+  return Math.round(actorPay(actor, role, screenTime(film)[role.id] ?? 0, film.contract.budget).total * loyaltyMult(actor, film.directorId, film.careerId));
 }
 
 /** Payroll of everyone cast so far (signed pay, or the current estimate before signing). */
