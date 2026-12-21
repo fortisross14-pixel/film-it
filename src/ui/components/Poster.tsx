@@ -3,6 +3,7 @@
 // of star faces and a frame. Deterministic per seed. Commissioned art can replace the
 // background via `art`.
 import { posterArt } from '../posterArt';
+import { posterTier, type PosterTier } from '../../engine/premiere';
 import type { Actor, GenreId, PosterDesign, PosterFont, PosterSize, PosterStyle } from '../../engine/types';
 import { createRng } from '../../engine/rng';
 import { Face } from './Face';
@@ -64,9 +65,9 @@ function fitTitle(text: string, size: number): { lines: string[]; size: number }
   }
 }
 
-export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits }: {
+export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits, tier = 'standard' }: {
   title: string; genre: GenreId; seed?: string | number; width?: number; art?: string; showTitle?: boolean;
-  design?: Partial<PosterDesign>; credits?: PosterCredits;
+  design?: Partial<PosterDesign>; credits?: PosterCredits; tier?: PosterTier;
 }) {
   const h = (width * 3) / 2;
   if (art) return <img src={art} alt={title} width={width} height={h} className="poster" />;
@@ -77,7 +78,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   const p = PAL[motif];
   const id = `g${hash(seedKey)}`;
   // A painted background for the genre when the game has some (see posterArt.ts).
-  const painted = posterArt(genre, hash(`${seed ?? ''}|${design?.seed ?? ''}`));
+  const painted = posterArt(genre, hash(`${seed ?? ''}|${design?.seed ?? ''}`), tier);
   const font = FONT_FAMILY[design?.titleFont ?? 'epic'];
   const baseSize = TITLE_SIZE[design?.titleSize ?? 'm'];
   const faces = credits?.faces ?? [];
@@ -194,6 +195,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
           {Array.from({ length: 15 }, (_, i) => <g key={i}><rect x="3" y={6 + i * 20} width="6" height="9" rx="1.5" fill="#e9dcc5" /><rect x="191" y={6 + i * 20} width="6" height="9" rx="1.5" fill="#e9dcc5" /></g>)}
         </>
       )}
+      {tier === 'masterpiece' && frame === 'none' && <rect x="3" y="3" width="194" height="294" fill="none" stroke="#e2c06a" strokeWidth="2" rx="2" />}
       <rect x="0.5" y="0.5" width="199" height="299" fill="none" stroke="rgba(0,0,0,0.3)" />
     </svg>
   );
@@ -208,5 +210,5 @@ export function FilmPoster({ film, width = 200 }: { film: import('../../engine/t
     names: d ? order.filter((r) => r.actor).map((r) => ({ name: r.actor!.name, size: d.billing[r.id] ?? 'hidden' })) : [],
     faces: d ? d.faces.map((id) => film.roles.find((r) => r.id === id)?.actor).filter(Boolean) as Actor[] : [],
   };
-  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} width={width} design={d} credits={credits} />;
+  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} width={width} design={d} credits={credits} tier={posterTier(film.results)} />;
 }

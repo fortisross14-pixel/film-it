@@ -179,3 +179,13 @@ describe('premiere & delivery', () => {
     expect(Object.values(lo).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
   });
 });
+
+describe('posterTier', () => {
+  it('is standard before the premiere, masterpiece for acclaimed hits, plain for flops', async () => {
+    const { posterTier } = await import('../src/engine/premiere');
+    expect(posterTier(undefined)).toBe('standard');
+    expect(posterTier({ criticsRating: 90, publicRating: 80 })).toBe('masterpiece');
+    expect(posterTier({ criticsRating: 90, publicRating: 50 })).toBe('standard');
+    expect(posterTier({ criticsRating: 40, publicRating: 35 })).toBe('plain');
+  });
+});

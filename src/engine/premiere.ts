@@ -229,3 +229,13 @@ export function redCarpet(film: Film) {
     climax: film.scenes.flatMap((s) => s.beats).filter((b) => actionById(b.actionId).climax).length,
   };
 }
+
+export type PosterTier = 'plain' | 'standard' | 'masterpiece';
+/** Which poster art a film earns: decided at the premiere (before it, every film is 'standard'). */
+export function posterTier(r?: Pick<FilmResults, 'criticsRating' | 'publicRating'>): PosterTier {
+  if (!r) return 'standard';
+  const t = TUNING.posters;
+  if (r.criticsRating >= t.masterpieceCritics && r.publicRating >= t.masterpieceAudience) return 'masterpiece';
+  if ((r.criticsRating + r.publicRating) / 2 < t.plainBelow) return 'plain';
+  return 'standard';
+}

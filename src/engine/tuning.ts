@@ -195,6 +195,8 @@ export const TUNING = {
    * budget), weeks (each also costs a crew week), money back (share of budget), bond, fatigue
    * (all cast), buzz and critics points at the premiere.
    */
+  /** Poster art tier from the premiere: a masterpiece gets its own painting, a flop the plain drawn poster. */
+  posters: { masterpieceCritics: 84, masterpieceAudience: 72, plainBelow: 45 },
   events: {
     chance: 0.22,
     minWeek: 2,

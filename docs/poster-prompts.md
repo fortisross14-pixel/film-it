@@ -84,3 +84,14 @@ Add one of these after the style line for even more variety:
 - Don't name real films or real actors: the tool often refuses, and the game adds your own cast's faces anyway.
 - If the AI draws text, add: "absolutely no typography anywhere".
 - If the nine panels are uneven, ask again: "nine equal panels in a perfect 3×3 grid".
+
+## Masterpiece posters (4 per genre)
+
+A film that wows both critics and audiences gets a masterpiece poster with a thin gold frame.
+Make one 2×2 grid per genre with the base prompt below, then put the genre's four cell lines in order.
+Slice with `python3 scripts/slice_posters.py GRID.png GENRE --cols 2 --rows 2 --masterpiece --name master`.
+
+Base prompt:
+> A 2x2 grid of four separate vertical movie posters (2:3), thin white gutters between them, no text, no letters, no logos, no borders. Each one is a legendary, award-winning film poster: museum-quality illustration, rich detail, dramatic lighting, strong central composition, room at the bottom third for a title. Top-left: … Top-right: … Bottom-left: … Bottom-right: …
+
+(The full list of 32 cell lines is in the chat message that came with this file; copy them from there.)

@@ -36,12 +36,13 @@ def main():
     ap.add_argument('grid'); ap.add_argument('genre')
     ap.add_argument('--cols', type=int, default=3); ap.add_argument('--rows', type=int, default=3)
     ap.add_argument('--name', default=None, help='file prefix (default: the grid file name)')
+    ap.add_argument('--masterpiece', action='store_true', help='write into GENRE/masterpiece/')
     ap.add_argument('--trim', type=float, default=0.025, help='share of each cell cut off every side')
     a = ap.parse_args()
     if a.genre not in GENRES: sys.exit(f'genre must be one of {sorted(GENRES)}')
     img = Image.open(a.grid).convert('RGB')
     W, H = img.size
-    out = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'posters', a.genre)
+    out = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'posters', a.genre, *(['masterpiece'] if a.masterpiece else []))
     os.makedirs(out, exist_ok=True)
     name = a.name or os.path.splitext(os.path.basename(a.grid))[0]
     xs = runs(img, 'x', a.cols) or [(W * c / a.cols + W / a.cols * a.trim, W * (c + 1) / a.cols - W / a.cols * a.trim) for c in range(a.cols)]
