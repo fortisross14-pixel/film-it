@@ -46,7 +46,7 @@ export const CLASSICS: Classic[] = [
   { id: 'barryPlotter', genre: 'fantasy', name: 'Barry Plotter', pitch: 'A boy wizard, a castle school, and a scar with a story.' },
   { id: 'barnia', genre: 'fantasy', name: 'The Chronicles of Barnia', pitch: 'A wardrobe, a lamppost in the snow, and a lion waiting for spring.' },
   { id: 'dragonheartburn', genre: 'fantasy', name: 'Dragonheartburn', pitch: 'The last dragon, the last knight, and a very old grudge.' },
-  // Second batch (posters on the way: one 8×4 grid, a genre per column, in this order per genre).
+  // Second batch (cut from one 8×4 grid, a genre per column, in this order per genre).
   ...([
     ['germinator', 'action', 'The Germinator', 'A gardening robot from the future. It will be back. With seeds.'],
     ['jonLick', 'action', 'Jon Lick', 'A retired hitman, a stolen puppy, and every assassin in the city.'],
@@ -80,7 +80,7 @@ export const CLASSICS: Classic[] = [
     ['carryOnPirates', 'fantasy', 'Pirates of the Carry-On', 'A drunken captain, a cursed crew, and a ship with black sails.'],
     ['princessBribe', 'fantasy', 'The Princess Bribe', 'A farm boy, a kidnapped princess, and true love. As you wish.'],
     ['neverendingSnorey', 'fantasy', 'The Neverending Snorey', 'A boy reads a book in an attic, and the book reads him back.'],
-  ] as const).map(([id, genre, name, pitch]): Classic => ({ id, genre, name, pitch, pending: true })),
+  ] as const).map(([id, genre, name, pitch]): Classic => ({ id, genre, name, pitch })),
 ];
 
 export const classicById = (id?: string) => CLASSICS.find((c) => c.id === id);
