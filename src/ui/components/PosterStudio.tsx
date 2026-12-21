@@ -1,3 +1,4 @@
+import { TitleField } from './TitleField';
 import type { Film, MarketingLevel, PosterSize } from '../../engine/types';
 import { gear } from '../../engine/data/upgrades';
 import { FilmPoster, FONT_FAMILY } from './Poster';
@@ -35,6 +36,7 @@ export function PosterStudio({ film, history, onApply }: { film: Film; history: 
           <p className="small muted">Background: {style.name} · redesigns cost more each time</p>
         </div>
         <div className="poster-controls">
+          <TitleField film={film} onApply={onApply} />
           <div className="poster-score">
             <span className="big">{score.total}</span>
             <span className="small">Poster score<br /><span className="muted">adds buzz and opening weekend</span></span>

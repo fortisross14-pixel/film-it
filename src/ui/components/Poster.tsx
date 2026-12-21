@@ -65,9 +65,11 @@ function fitTitle(text: string, size: number): { lines: string[]; size: number }
   }
 }
 
-export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits, tier = 'standard' }: {
+export function Poster({ title, genre, seed, width = 200, art, showTitle = true, design, credits, tier = 'standard', classicId, artSeed }: {
   title: string; genre: GenreId; seed?: string | number; width?: number; art?: string; showTitle?: boolean;
-  design?: Partial<PosterDesign>; credits?: PosterCredits; tier?: PosterTier;
+  design?: Partial<PosterDesign>; credits?: PosterCredits; tier?: PosterTier; classicId?: string;
+  /** A franchise's look: every installment uses its first film's painting. */
+  artSeed?: string;
 }) {
   const h = (width * 3) / 2;
   if (art) return <img src={art} alt={title} width={width} height={h} className="poster" />;
@@ -78,7 +80,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   const p = PAL[motif];
   const id = `g${hash(seedKey)}`;
   // A painted background for the genre when the game has some (see posterArt.ts).
-  const painted = posterArt(genre, hash(`${seed ?? ''}|${design?.seed ?? ''}`), tier);
+  const painted = posterArt(genre, hash(artSeed ?? `${seed ?? ''}|${design?.seed ?? ''}`), tier, classicId);
   const font = FONT_FAMILY[design?.titleFont ?? 'epic'];
   const baseSize = TITLE_SIZE[design?.titleSize ?? 'm'];
   const faces = credits?.faces ?? [];
@@ -210,5 +212,5 @@ export function FilmPoster({ film, width = 200 }: { film: import('../../engine/t
     names: d ? order.filter((r) => r.actor).map((r) => ({ name: r.actor!.name, size: d.billing[r.id] ?? 'hidden' })) : [],
     faces: d ? d.faces.map((id) => film.roles.find((r) => r.id === id)?.actor).filter(Boolean) as Actor[] : [],
   };
-  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} width={width} design={d} credits={credits} tier={posterTier(film)} />;
+  return <Poster title={film.title} genre={film.contract.genre} seed={film.id} artSeed={film.franchise?.artSeed} width={width} design={d} credits={credits} tier={posterTier(film)} classicId={film.franchise?.classicId} />;
 }

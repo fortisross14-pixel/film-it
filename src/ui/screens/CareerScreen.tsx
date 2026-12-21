@@ -71,11 +71,11 @@ function ContractList({ d }: { d: DirectorDef }) {
       <div className="contract-grid">
         {p.contractBoard.map((x) => {
           const fit = genreFit(d, x);
-          const badge = x.sequelOf ? `Sequel #${x.sequelOf.number}` : x.tag === 'flagship' ? `👑 Flagship · ${FLAGSHIP_GOALS[x.flagship!].name}` : x.tag === 'landmark' ? '★ Landmark' : x.tag === 'tailored' ? '✦ Made for you' : x.tag === 'stretch' ? '▲ Stretch' : x.tag === 'safe' ? '▼ Safer' : undefined;
+          const badge = x.franchiseRef?.legacy && x.tag !== 'flagship' ? `♛ Returning franchise #${x.franchiseRef.number}` : x.sequelOf && x.tag !== 'flagship' ? `Sequel #${x.sequelOf.number}` : x.tag === 'flagship' ? `👑 Flagship · ${FLAGSHIP_GOALS[x.flagship!].name}` : x.tag === 'landmark' ? '★ Landmark' : x.tag === 'tailored' ? '✦ Made for you' : x.tag === 'stretch' ? '▲ Stretch' : x.tag === 'safe' ? '▼ Safer' : undefined;
           return (
             <button key={x.id} className={`contract-card ${x.locked ? 'locked' : ''}`} onClick={() => setOpen(x)}>
               <span className="cc-poster">
-                <Poster title={x.title ?? contractGenre(x)} genre={x.genre} seed={x.id} width={200} showTitle={!x.locked} tier={x.tag === 'flagship' ? 'masterpiece' : 'standard'} />
+                <Poster title={x.title ?? contractGenre(x)} genre={x.genre} seed={x.id} artSeed={x.franchiseRef?.artSeed} width={200} showTitle={!x.locked} tier={x.tag === 'flagship' || x.franchiseRef?.classicId ? 'masterpiece' : 'standard'} classicId={x.franchiseRef?.classicId} />
                 {badge && <span className="cc-badge">{badge}</span>}
                 {x.locked && <span className="cc-lock">🔒 Level {x.level}</span>}
                 {!x.locked && fit.tone === 'good' && <span className="cc-fit" title={fit.text}>★</span>}
@@ -83,7 +83,7 @@ function ContractList({ d }: { d: DirectorDef }) {
               <span className="cc-body">
                 <GenreBadge c={x} />
                 <span className="cc-studio">{x.studio.name}</span>
-                {!x.locked && kindById(x.kind) && <span className="small muted cc-kind">{kindById(x.kind)!.name}</span>}
+                {!x.locked && (x.franchiseRef ? <span className="small muted cc-kind">{x.franchiseRef.classicId ? 'Classic' : 'Studio franchise'} · film {x.franchiseRef.number}</span> : kindById(x.kind) && <span className="small muted cc-kind">{kindById(x.kind)!.name}</span>)}
                 {x.locked ? <span className="small muted">{x.studio.name} · {money(x.budget)}</span> : <ContractFacts c={x} />}
                 {!x.locked && (
                   <span className="cc-foot">
@@ -110,12 +110,12 @@ function ContractList({ d }: { d: DirectorDef }) {
         >
           {open.locked && <p className="small">🔒 Reach level {open.level} to take briefs like this.</p>}
           <div className="contract-hero">
-            <Poster title={open.title ?? contractGenre(open)} genre={open.genre} seed={open.id} width={120} tier={open.tag === 'flagship' ? 'masterpiece' : 'standard'} />
+            <Poster title={open.title ?? contractGenre(open)} genre={open.genre} seed={open.id} artSeed={open.franchiseRef?.artSeed} width={120} tier={open.tag === 'flagship' || open.franchiseRef?.classicId ? 'masterpiece' : 'standard'} classicId={open.franchiseRef?.classicId} />
             <div className="stack">
               {open.sequelOf && <p className="sequel-badge">Sequel to “{open.sequelOf.franchise}”: built-in fans, tougher critics.</p>}
               {open.pitch && !open.locked && (
                 <div className="pitch">
-                  {kindById(open.kind) && <span className="kicker">{kindById(open.kind)!.name} · {kindById(open.kind)!.effect}</span>}
+                  {open.franchiseRef ? <span className="kicker">{open.franchiseRef.classicId ? 'Classic' : 'Studio franchise'} · film {open.franchiseRef.number}{open.franchiseRef.legacy ? ' · fans waiting: bigger buzz and opening' : ''}</span> : kindById(open.kind) && <span className="kicker">{kindById(open.kind)!.name} · {kindById(open.kind)!.effect}</span>}
                   <p className="small">{open.pitch.why}</p>
                   {open.pitch.you && <p className="small muted">{open.pitch.you}</p>}
                 </div>

@@ -484,3 +484,13 @@ From an outside game-design audit; the engine stays pure, numbers in `tuning.ts`
   titles, painted poster backgrounds (`ui/posterArt.ts`).
 - Balance (30 careers per bot): naive players are no longer fired after one film (was 37%) and
   average 7.8 films per career (was 2.6); average players finish all 10 films.
+
+## Posters, flagships and lasting franchises (done, December 2026)
+
+- Poster tiers: flops keep the drawn poster, most films get a genre painting (`src/assets/posters/<genre>/`),
+  flagship projects, classics and masterpieces get the gold-framed masterpiece look.
+- Flagship projects (4+ films, confidence 80+): a top contract with one ambition (awards, record, cult, acclaim),
+  made as one of 32 parody classics (`data/classics.ts`) with its own painting.
+- Lasting franchises (`Profile.franchises`): classics made and masterpieces (B+ and a standout result) are kept
+  across careers. Their sequels come back on later boards with legacy hype; the title keeps the series name and
+  the player writes what follows it.

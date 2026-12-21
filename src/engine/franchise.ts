@@ -9,7 +9,7 @@
 // fanbase (buzz + opening), a bonus for bringing back the original lead, and a little
 // critics fatigue.
 
-import type { Actor, Contract, Film, Grade, Profile } from './types';
+import type { Actor, Contract, Film, Franchise, FranchiseRef, Grade, Profile } from './types';
 import type { Rng } from './rng';
 import { TUNING } from './tuning';
 import { generateContract } from './contracts';
@@ -68,6 +68,50 @@ export function loyaltyMult(actor: Actor, directorId: string, careerId?: string)
 export const returningBond = (film: Film) => Math.min(A().relationBondMax,
   film.roles.filter((r) => r.actor && workedWith(r.actor, film.careerId).films > 0).length * A().relationBond);
 
+/**
+ * A masterpiece: a B or better plus one standout — critics and audience both loving it, two
+ * awards, or box office far past the target. It starts a franchise the studio keeps.
+ */
+export function isMasterpiece(film: Pick<Film, 'grade' | 'results' | 'contract' | 'marketing'> & Partial<Film>): boolean {
+  const r = film.results;
+  if (!r || !film.grade || ORDER.indexOf(film.grade) > 1) return false;
+  const M = TUNING.legacy.masterpiece;
+  return (r.criticsRating >= M.criticsAt && r.publicRating >= M.audienceAt)
+    || r.wins.length >= M.winsAt
+    || r.boxOffice >= effectiveBoxOfficeTarget(film as Film) * M.boxOfficeRatio;
+}
+
+/** The lasting franchise a delivered film belongs to, if any: its own, or a new one for a masterpiece. */
+export function franchiseOf(film: Film): FranchiseRef | undefined {
+  if (film.franchise?.id) return film.franchise as FranchiseRef;
+  if (!isMasterpiece(film)) return undefined;
+  return { id: `fr:${film.id}`, name: film.franchise?.name ?? film.title, number: film.franchise?.number ?? 1, artSeed: `${film.id}|${film.poster?.seed ?? ''}` };
+}
+
+/** Add a delivered film to the studio's lasting franchises (creating one for a classic or a masterpiece). */
+export function recordFranchise(list: Franchise[], film: Film): Franchise[] {
+  const ref = franchiseOf(film);
+  if (!ref) return list;
+  const entry = {
+    filmId: film.id, title: film.title, number: ref.number, careerId: film.careerId, directorName: film.directorName,
+    grade: film.grade, boxOffice: film.results?.boxOffice ?? 0, critics: film.results?.criticsRating ?? 0,
+    audience: film.results?.publicRating ?? 0, masterpiece: isMasterpiece(film),
+  };
+  const lead = film.roles.find((r) => r.type === 'main')?.actor?.id;
+  const old = list.find((f) => f.id === ref.id);
+  if (old) {
+    if (old.films.some((f) => f.filmId === film.id)) return list;
+    return list.map((f) => (f === old ? { ...f, leadActorId: f.leadActorId ?? lead, films: [...f.films, entry] } : f));
+  }
+  const fresh: Franchise = {
+    id: ref.id, name: ref.name, genre: film.contract.genre, origin: ref.classicId ? 'classic' : 'masterpiece', classicId: ref.classicId,
+    artSeed: ref.artSeed ?? film.id, studio: film.contract.studio, archetype: film.contract.archetype,
+    secondaryGenre: film.contract.secondaryGenre, rating: film.contract.rating, runtime: film.runtime, topicId: film.topicId,
+    leadActorId: lead, baseTarget: film.contract.boxOfficeTarget, baseBudget: film.contract.budget, films: [entry],
+  };
+  return [...list, fresh];
+}
+
 export function isHit(film: Film): boolean {
   if (!film.grade || !film.results) return false;
   return ORDER.indexOf(film.grade) <= ORDER.indexOf(Q().minGrade as Grade) && film.results.boxOffice >= effectiveBoxOfficeTarget(film) * Q().minBoxOfficeRatio;
@@ -112,16 +156,26 @@ export function sequelContract(rng: Rng, film: Film, level: number): Contract {
 /** Premiere effects of being a sequel: fanbase buzz and opening, critics fatigue. */
 export function franchiseEffect(film: Film) {
   const n = film.franchise?.number ?? 1;
-  if (n < 2) return { buzz: 0, opening: 1, critics: 0 };
-  return { buzz: Q().buzzBonus, opening: Q().openingMult, critics: -Math.min(Q().criticsFatigueMax, Q().criticsFatiguePer * (n - 1)) };
+  const G = TUNING.legacy;
+  if (n < 2) return { buzz: film.franchise?.classicId ? G.classicBuzz : 0, opening: 1, critics: 0 };
+  const legacy = film.franchise?.legacy;
+  return {
+    buzz: Q().buzzBonus + (legacy ? G.buzz : 0),
+    opening: Q().openingMult * (legacy ? G.openingMult : 1),
+    critics: -Math.min(Q().criticsFatigueMax, Q().criticsFatiguePer * (n - 1)),
+  };
 }
 
 /** After delivery: update actors, and put a sequel brief on the board for a hit. */
 export function afterDelivery(p: Profile, film: Film, rng: Rng): Profile {
   const actorPool = updateActorCareers(p.actorPool, film);
-  // The sequel takes the place of one of the briefs at your level.
-  const board = p.career && isHit(film)
-    ? [{ ...sequelContract(rng, film, p.career.level), tag: 'match' as const }, ...p.contractBoard.filter((_, i) => i !== 1)]
+  const franchises = recordFranchise(p.franchises ?? [], film);
+  const ref = franchiseOf(film);
+  // The sequel takes the place of one of the briefs at your level (and a legacy offer of the same series).
+  const sequel = p.career && isHit(film) ? sequelContract(rng, film, p.career.level) : undefined;
+  const board = sequel
+    ? [{ ...sequel, tag: 'match' as const, ...(ref ? { franchiseRef: { ...ref, number: sequel.sequelOf!.number, legacy: false } } : {}) },
+      ...p.contractBoard.filter((c, i) => i !== 1 && !(ref && c.franchiseRef?.id === ref.id))]
     : p.contractBoard;
-  return { ...p, actorPool, contractBoard: board };
+  return { ...p, actorPool, contractBoard: board, franchises };
 }

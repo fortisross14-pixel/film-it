@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isMasterpiece } from '../../engine/franchise';
 import { useGame, useProfile } from '../store';
 import { Face } from '../components/Face';
 import { FilmPoster } from '../components/Poster';
@@ -243,6 +244,10 @@ export function PremiereScreen() {
                   if (o?.genresOpened.length) news.push(`New genre${o.genresOpened.length > 1 ? 's' : ''} for every career: ${o.genresOpened.map(genreName).join(', ')}.`);
                   if (o && o.masteryTo > o.masteryFrom && masteryTier(o.masteryTo) !== masteryTier(o.masteryFrom)) news.push(`${who} is now a ${genreName(film.contract.genre)} ${masteryTier(o.masteryTo)}.`);
                   for (const t of o?.newTitles ?? []) news.push(`New title: ${titleById(t)?.name ?? t}. ${titleById(t)?.perk ?? ''}`);
+                  if (isMasterpiece(film)) news.push(film.franchise?.id
+                    ? `A masterpiece! "${film.franchise.name}" grows stronger: its next film will open even bigger.`
+                    : `A masterpiece! "${film.title}" is now one of the studio's franchises. A sequel can come back in any career, with fans lining up.`);
+                  else if (film.franchise?.classicId && film.franchise.number === 1) news.push(`"${film.title}" is now one of the studio's franchises. Its sequels can come back in later careers.`);
                   if (o?.ambitionReached) news.push(`Ambition reached! +${money(TUNING.ambitionReward)} for the studio.`);
                   if (o?.burnedStudio) news.push(`${film.contract.studio.name} won't work with ${who} again. Other studios are still calling.`);
                   if (o?.fired) news.push(`After this run of failures, no studio will hire ${who}. The career goes to the Hall of fame.`);

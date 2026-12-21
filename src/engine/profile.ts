@@ -8,7 +8,7 @@ import { STARTER_SET_IDS } from './data/sets';
 import { TOPIC_PACKS } from './data/topics';
 import { FILM_TITLE_PARTS } from './data/studios';
 import { generateStartRoster } from './data/actors';
-import { generateBoard } from './contracts';
+import { generateBoard, legacyOffer } from './contracts';
 import { activePerks, masteryBonus } from './reputation';
 
 export function newProfile(name: string, seed = Date.now() >>> 0): Profile {
@@ -58,8 +58,22 @@ export function refreshBoard(p: Profile): Profile {
     lastTitle: p.filmography.filter((r) => r.careerId === c.id).at(-1)?.film.title,
     films: c.films, confidence: c.confidence,
     lastFlagship: p.filmography.filter((r) => r.careerId === c.id).at(-1)?.film.contract.tag === 'flagship',
+    franchises: p.franchises,
   }));
-  return { ...profile, contractBoard: value };
+  // A lasting franchise may come back (any career), in place of the second brief at your level.
+  let board = value;
+  let next = profile;
+  if (p.franchises?.length && c.films >= TUNING.legacy.minCareerFilms) {
+    const exclude = [...board.map((x) => x.franchiseRef?.id ?? ''), p.activeFilm?.franchise?.id ?? '',
+      ...p.parked.map((x) => x.activeFilm?.franchise?.id ?? '')];
+    const r = withRng(profile, (rng) => legacyOffer(rng, p.franchises!, c.level, exclude));
+    next = r.profile;
+    if (r.value) {
+      const i = board.findIndex((x, k) => k > 0 && x.tag === 'match' && !x.franchiseRef);
+      board = i >= 0 ? board.map((x, k) => (k === i ? r.value! : x)) : [...board, r.value];
+    }
+  }
+  return { ...next, contractBoard: board };
 }
 
 export type StartResult = { ok: true; profile: Profile } | { ok: false; reason: string };
@@ -89,7 +103,7 @@ export function startFilm(p: Profile, contractId: string, directorIdArg?: string
     masteryBonus: masteryBonus(p.career, contract.genre),
     perks: activePerks(p.career),
     upgrades: [...p.unlocks.upgrades],
-    franchise: contract.sequelOf ? { name: contract.sequelOf.franchise, number: contract.sequelOf.number } : undefined,
+    franchise: contract.franchiseRef ? { ...contract.franchiseRef } : contract.sequelOf ? { name: contract.sequelOf.franchise, number: contract.sequelOf.number } : undefined,
     phase: 'script',
     runtime: contract.runtime,
     roles: [],

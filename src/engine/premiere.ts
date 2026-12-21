@@ -12,7 +12,7 @@ import { participants, spent } from './script';
 import { withRng } from './profile';
 import { gradeFilm } from './grade';
 import { recordFilm, type FilmOutcome } from './career';
-import { afterDelivery, franchiseEffect } from './franchise';
+import { afterDelivery, franchiseEffect, isMasterpiece } from './franchise';
 import { RIVAL_DIRECTORS } from './data/rivals';
 import { workingTitle } from './titles';
 import { GENRE_IDS } from './data/genres';
@@ -231,9 +231,12 @@ export function redCarpet(film: Film) {
 }
 
 export type PosterTier = 'plain' | 'standard' | 'masterpiece';
-/** Which poster art a film gets: a flagship project gets a masterpiece painting; a flop (after its premiere) the plain drawn poster. */
-export function posterTier(film: Pick<Film, 'contract'> & { results?: Pick<FilmResults, 'criticsRating' | 'publicRating'> }): PosterTier {
-  if (film.contract.tag === 'flagship') return 'masterpiece';
+/**
+ * Which poster a film gets: flagship projects, classics and masterpieces get the gold-framed
+ * masterpiece poster (a classic its own painting); a flop, after its premiere, the plain drawn one.
+ */
+export function posterTier(film: Pick<Film, 'contract'> & Partial<Pick<Film, 'franchise' | 'grade' | 'marketing'>> & { results?: FilmResults }): PosterTier {
+  if (film.contract.tag === 'flagship' || film.franchise?.classicId || isMasterpiece(film as Film)) return 'masterpiece';
   const r = film.results;
   if (r && (r.criticsRating + r.publicRating) / 2 < TUNING.posters.plainBelow) return 'plain';
   return 'standard';

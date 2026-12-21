@@ -592,3 +592,26 @@ export function finishScript(film: Film, director?: DirectorDef, level = 1): Edi
 
 export const spent = (film: Film) => film.ledger.reduce((a, e) => a + e.amount, 0);
 export const TONE_IDS: Tone[] = TONES.map((t) => t.id);
+
+/** The part of a franchise film's title after the series name ("2", ": Revenge"); the whole title otherwise. */
+export function titleSuffix(film: Pick<Film, 'title' | 'franchise'>): string {
+  const name = film.franchise?.name;
+  return name && film.title.startsWith(name) ? film.title.slice(name.length).trim() : film.title;
+}
+
+/**
+ * Rename the film. A franchise film keeps its series name: the text is what follows it
+ * ("2", "Revenge", ": With a Vengeance"); empty gives the plain numbered title.
+ */
+export function retitleFilm(film: Film, text: string): EditResult {
+  const t = text.replace(/\s+/g, ' ').trim();
+  const fr = film.franchise;
+  if (fr) {
+    const title = !t ? (fr.number > 1 ? `${fr.name} ${fr.number}` : fr.name) : /^[:,.!?\-–—]/.test(t) ? `${fr.name}${t}` : `${fr.name} ${t}`;
+    if (title.length > 60) return fail('That title is too long');
+    return { ok: true, film: { ...film, title } };
+  }
+  if (!t) return fail('Give the film a title');
+  if (t.length > 50) return fail('That title is too long');
+  return { ok: true, film: { ...film, title: t } };
+}

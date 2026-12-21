@@ -204,6 +204,46 @@ export type HardRequirement =
   | { kind: 'role'; roleType: RoleType }
   | { kind: 'maxRating'; rating: AgeRating };
 
+/** Points a film at a lasting franchise. */
+export interface FranchiseRef {
+  /** Franchise id: 'classic:<id>' for a classic, 'fr:<filmId>' for a masterpiece's series. */
+  id: string;
+  name: string;
+  number: number;
+  classicId?: string;
+  /** Poster seed of the first film: every installment keeps its look. */
+  artSeed?: string;
+  /** Returning from an earlier career: legacy hype at the premiere. */
+  legacy?: boolean;
+}
+
+/** One film of a franchise, as the studio remembers it. */
+export interface FranchiseFilm {
+  filmId: string; title: string; number: number; careerId?: string; directorName?: string;
+  grade?: Grade; boxOffice: number; critics: number; audience: number; masterpiece?: boolean;
+}
+
+/** A lasting franchise of the studio: classic properties and masterpieces that return in later careers. */
+export interface Franchise {
+  id: string;
+  name: string;
+  genre: GenreId;
+  origin: 'classic' | 'masterpiece';
+  classicId?: string;
+  artSeed: string;
+  studio: Studio;
+  archetype: Archetype;
+  secondaryGenre?: GenreId;
+  rating?: AgeRating;
+  runtime: number;
+  topicId?: string;
+  leadActorId?: string;
+  /** Box office target of the first film, $K: sequels scale from it. */
+  baseTarget: number;
+  baseBudget: number;
+  films: FranchiseFilm[];
+}
+
 export type FlagshipGoal = 'awards' | 'record' | 'cult' | 'acclaim';
 
 export type BonusGoal =
@@ -241,6 +281,8 @@ export interface Contract {
   pitch?: { why: string; you: string };
   /** Set when this brief is a sequel to one of your hits. */
   sequelOf?: { filmId: string; franchise: string; number: number; topicId?: string; leadActorId?: string };
+  /** A studio franchise this film belongs to (kept across careers): a classic property or a past masterpiece. */
+  franchiseRef?: FranchiseRef;
   difficulty: number; // 1–5 stars
   /** Career level this brief belongs to (1–10). Bigger studios and budgets higher up. */
   level: number;
@@ -491,7 +533,7 @@ export interface Film {
   /** Studio upgrades in place when the film started (undefined on older films: everything allowed). */
   upgrades?: string[];
   /** Franchise this film belongs to (number 2+ = sequel). */
-  franchise?: { name: string; number: number };
+  franchise?: { name: string; number: number } & Partial<FranchiseRef>;
   shooting?: ShootingState;
   /** Script quality locked in when the script is finished. */
   scriptQuality?: number;
@@ -601,4 +643,6 @@ export interface Profile {
   contractBoard: Contract[];
   activeFilm?: Film;
   filmography: FilmRecord[];
+  /** Lasting franchises (classics made and masterpieces), offered again in later careers. */
+  franchises?: Franchise[];
 }

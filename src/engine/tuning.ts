@@ -202,6 +202,17 @@ export const TUNING = {
    * studios' trust (confidence). Each has one ambition, worth big bonus points, and gets a
    * masterpiece poster.
    */
+  /**
+   * Lasting franchises. A masterpiece (grade B+ and one of: big critics and audience scores, two
+   * awards, or box office far past target) starts a franchise the studio keeps; so does making a
+   * classic. Their sequels come back on later boards, in any career, with legacy hype.
+   */
+  legacy: {
+    masterpiece: { criticsAt: 85, audienceAt: 80, winsAt: 2, boxOfficeRatio: 3 },
+    offerChance: 0.3, minCareerFilms: 1,
+    budgetMult: 1.3, targetMult: 1.15, feeMult: 1.4,
+    buzz: 12, openingMult: 1.2, classicBuzz: 6, returningLeadPoints: 5,
+  },
   flagship: {
     minFilms: 4, minConfidence: 80, levelUp: 1, budget: 1.4, fee: 1.6,
     goals: {

@@ -347,3 +347,12 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
    monitor's total-length timecode gives way to the transport. */
 .list-row .check { position: static; width: auto; height: auto; background: none; color: var(--good); }
 @media (max-width: 480px) { .nle-tc.dim { display: none; } }
+
+/* Film title field (script brief, poster studio) */
+.title-field { display: grid; gap: 3px; margin-bottom: 10px; }
+.title-field-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.title-field-row input { flex: 1; min-width: 0; }
+.title-prefix { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+.franchise-card { display: flex; gap: 12px; align-items: flex-start; }
+.franchise-card .poster { flex: none; }
+.franchise-films { margin: 4px 0 0; padding-left: 18px; }

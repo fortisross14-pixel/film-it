@@ -2,7 +2,7 @@
 // Contracts are generated from genre × runtime × budget tier × archetype. The career level
 // (1–10) picks the studio tier and the budget tier: higher up, bigger studios and budgets.
 
-import type { Archetype, BonusGoal, Contract, FlagshipGoal, GenreId, Grade, HardRequirement } from './types';
+import type { Archetype, BonusGoal, Contract, FlagshipGoal, Franchise, GenreId, Grade, HardRequirement } from './types';
 import type { Rng } from './rng';
 import { makeId } from './rng';
 import { TUNING } from './tuning';
@@ -14,6 +14,7 @@ import { TOPICS } from './data/topics';
 import { workingTitle } from './titles';
 import { CONTRACT_KINDS, sourceFor } from './data/kinds';
 import { genreName } from './data/genres';
+import { classicsFor } from './data/classics';
 
 export const ARCHETYPE_NAMES: Record<Archetype, string> = {
   blockbuster: 'Blockbuster',
@@ -198,6 +199,46 @@ export interface BoardOptions {
   confidence?: number;
   /** The last film was a flagship: the next board doesn't offer another straight away. */
   lastFlagship?: boolean;
+  /** The studio's lasting franchises: flagships continue classics already made. */
+  franchises?: Franchise[];
+}
+
+/**
+ * The next film of a lasting franchise: its studio, genre and look, a bigger budget, legacy hype
+ * at the premiere, and a bonus for bringing back its lead.
+ */
+export function franchiseSequel(rng: Rng, fr: Franchise, level: number): Contract {
+  const G = TUNING.legacy;
+  const last = fr.films[fr.films.length - 1];
+  const number = (last?.number ?? 0) + 1;
+  const base = generateContract(rng, level, { archetype: fr.archetype, genre: fr.genre, kind: 'original' });
+  const budget = roundTo(Math.max(base.budget, fr.baseBudget) * G.budgetMult, 500);
+  const best = [...fr.films].sort((a, b) => b.boxOffice - a.boxOffice)[0];
+  return {
+    ...base,
+    title: `${fr.name} ${number}`,
+    studio: fr.studio,
+    genre: fr.genre,
+    secondaryGenre: fr.secondaryGenre,
+    rating: fr.rating ?? base.rating,
+    runtime: fr.runtime,
+    hardReqs: base.hardReqs.map((r) => (r.kind === 'runtime' ? { ...r, target: fr.runtime } : r)),
+    budget,
+    boxOfficeTarget: roundTo(Math.max(base.boxOfficeTarget * (budget / base.budget), fr.baseTarget) * G.targetMult, 500),
+    marketing: roundTo(budget * TUNING.marketing.shareOfBudget, 100),
+    bonusGoals: [
+      ...(fr.leadActorId && last ? [{ kind: 'returningLead' as const, actorId: fr.leadActorId, name: 'the original lead', points: G.returningLeadPoints }] : []),
+      ...(fr.topicId ? [{ kind: 'topic' as const, topicId: fr.topicId, points: 3 }] : []),
+    ],
+    rewards: { fee: Math.round((base.rewards.fee * G.feeMult) / 5) * 5 },
+    kind: undefined,
+    pitch: {
+      why: `"${fr.name}" is back. ${fr.films.length} film${fr.films.length > 1 ? 's' : ''} so far; the best, "${best?.title ?? fr.name}", made ${Math.round((best?.boxOffice ?? 0) / 100) / 10}M. Fans are waiting.`,
+      you: last?.directorName ? `${last.directorName} made the last one. ${fr.studio.name} wants a new chapter.` : '',
+    },
+    sequelOf: { filmId: last?.filmId ?? fr.id, franchise: fr.name, number, topicId: fr.topicId, leadActorId: fr.leadActorId },
+    franchiseRef: { id: fr.id, name: fr.name, number, classicId: fr.classicId, artSeed: fr.artSeed, legacy: true },
+  };
 }
 
 export const FLAGSHIP_GOALS: Record<FlagshipGoal, { name: string; why: string }> = {
@@ -235,6 +276,22 @@ function flagshipContract(rng: Rng, level: number, o: BoardOptions): Contract {
     rewards: { fee: Math.round((c.rewards.fee * F.fee) / 5) * 5 },
     pitch: { why: FLAGSHIP_GOALS[goal].why, you: '' },
   };
+}
+
+/** A flagship is a classic: a new one in the genre, or the next film of one the studio already made. */
+function withClassic(rng: Rng, c: Contract, lvl: number, o: BoardOptions): Contract {
+  const made = (o.franchises ?? []).filter((f) => f.origin === 'classic' && f.genre === c.genre);
+  const fresh = classicsFor(c.genre).filter((k) => !made.some((f) => f.classicId === k.id));
+  if (made.length && (!fresh.length || rng.chance(0.5))) {
+    const seq = franchiseSequel(rng, rng.pick(made), lvl);
+    return { ...c, studio: seq.studio, title: seq.title, runtime: seq.runtime, hardReqs: seq.hardReqs, secondaryGenre: seq.secondaryGenre,
+      bonusGoals: [...c.bonusGoals, ...seq.bonusGoals.filter((b) => !c.bonusGoals.some((x) => x.kind === b.kind))],
+      kind: undefined, sequelOf: seq.sequelOf, franchiseRef: seq.franchiseRef, pitch: { why: `${seq.pitch!.why} ${c.pitch?.why ?? ''}`, you: '' } };
+  }
+  if (!fresh.length) return c;
+  const k = rng.pick(fresh);
+  return { ...c, kind: undefined, title: k.name, franchiseRef: { id: `classic:${k.id}`, name: k.name, number: 1, classicId: k.id, artSeed: c.id },
+    pitch: { why: `${k.pitch} ${c.pitch?.why ?? ''}`, you: '' } };
 }
 
 /** Why the studio wants you, from your record. */
@@ -300,7 +357,8 @@ export function generateBoard(rng: Rng, o: BoardOptions): Contract[] {
   // Flagship: a director with a record and the studios' trust gets a top project, on top of the rest.
   const F = TUNING.flagship;
   if ((o.films ?? 0) >= F.minFilms && (o.confidence ?? 0) >= F.minConfidence && !o.lastFlagship) {
-    board.splice(1, 0, flagshipContract(rng, level, o));
+    const f = flagshipContract(rng, level, o);
+    board.splice(1, 0, withClassic(rng, f, f.level, o));
   }
 
   // Box Office King: studios trust you with more money.
@@ -314,4 +372,14 @@ export function generateBoard(rng: Rng, o: BoardOptions): Contract[] {
     };
     return { ...scaled, pitch: { why: scaled.pitch?.why ?? '', you: youLine(scaled, o) } };
   });
+}
+
+/**
+ * Sometimes a board brings back one of the studio's lasting franchises, in any career: its next
+ * film, at this career's level. Not when it's already on the board or being made.
+ */
+export function legacyOffer(rng: Rng, franchises: Franchise[], level: number, exclude: string[]): Contract | undefined {
+  const open = franchises.filter((f) => !exclude.includes(f.id));
+  if (!open.length || !rng.chance(TUNING.legacy.offerChance)) return undefined;
+  return { ...franchiseSequel(rng, rng.pick(open), level), tag: 'match' };
 }

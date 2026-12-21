@@ -216,7 +216,9 @@ function validateUnsafe(d: unknown): Profile | undefined {
   const num = (n: unknown) => (isNum(n) ? Math.max(0, n as number) : 0);
   const talentPacks = { casting: num(p.talentPacks?.casting), star: num(p.talentPacks?.star) };
   const directors = isObj(p.directors) ? p.directors : {};
-  return { ...p, unlocks, parked, talentPacks, actorPool, filmography, careers, contractBoard, directors, ...(isNum(p.rev) ? { rev: p.rev } : {}) };
+  const franchises = arr<NonNullable<Profile['franchises']>[number]>(p.franchises)
+    .filter((f) => isObj(f) && typeof f.id === 'string' && typeof f.name === 'string' && isObj(f.studio) && Array.isArray(f.films) && f.films.length > 0);
+  return { ...p, unlocks, parked, talentPacks, actorPool, filmography, careers, contractBoard, directors, franchises: franchises.length ? franchises : undefined, ...(isNum(p.rev) ? { rev: p.rev } : {}) };
 }
 
 export function parse(raw: string | null): LoadResult {

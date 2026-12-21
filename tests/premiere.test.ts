@@ -186,7 +186,7 @@ describe('posterTier', () => {
     const contract = { tag: 'match' } as never;
     expect(posterTier({ contract })).toBe('standard');
     expect(posterTier({ contract: { tag: 'flagship' } as never })).toBe('masterpiece');
-    expect(posterTier({ contract, results: { criticsRating: 90, publicRating: 80 } })).toBe('standard');
-    expect(posterTier({ contract, results: { criticsRating: 40, publicRating: 35 } })).toBe('plain');
+    expect(posterTier({ contract, results: { criticsRating: 90, publicRating: 80 } as never })).toBe('standard');
+    expect(posterTier({ contract, results: { criticsRating: 40, publicRating: 35 } as never })).toBe('plain');
   });
 });
