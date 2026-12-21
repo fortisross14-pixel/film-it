@@ -11,6 +11,26 @@ from PIL import Image
 
 GENRES = {'action', 'drama', 'romance', 'comedy', 'thriller', 'horror', 'scifi', 'fantasy'}
 
+def runs(img, axis, count):
+    """Find the panels between white gutters: runs of non-white columns (or rows)."""
+    g = img.convert('L')
+    W, H = g.size
+    px = g.load()
+    size, other = (W, H) if axis == 'x' else (H, W)
+    step = max(1, other // 200)
+    def white(i):
+        vals = [px[i, j] if axis == 'x' else px[j, i] for j in range(0, other, step)]
+        return sum(v > 240 for v in vals) / len(vals) > 0.9
+    out, start = [], None
+    for i in range(size):
+        w = white(i)
+        if not w and start is None: start = i
+        if w and start is not None:
+            if i - start > size / count / 3: out.append((start, i))
+            start = None
+    if start is not None and size - start > size / count / 3: out.append((start, size))
+    return out if len(out) == count else None
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('grid'); ap.add_argument('genre')
@@ -24,13 +44,13 @@ def main():
     out = os.path.join(os.path.dirname(__file__), '..', 'src', 'assets', 'posters', a.genre)
     os.makedirs(out, exist_ok=True)
     name = a.name or os.path.splitext(os.path.basename(a.grid))[0]
+    xs = runs(img, 'x', a.cols) or [(W * c / a.cols + W / a.cols * a.trim, W * (c + 1) / a.cols - W / a.cols * a.trim) for c in range(a.cols)]
+    ys = runs(img, 'y', a.rows) or [(H * r / a.rows + H / a.rows * a.trim, H * (r + 1) / a.rows - H / a.rows * a.trim) for r in range(a.rows)]
     n = 0
-    for r in range(a.rows):
-        for c in range(a.cols):
-            x0, y0 = W * c / a.cols, H * r / a.rows
-            cw, ch = W / a.cols, H / a.rows
-            box = [x0 + cw * a.trim, y0 + ch * a.trim, x0 + cw * (1 - a.trim), y0 + ch * (1 - a.trim)]
-            cell = img.crop(tuple(round(v) for v in box))
+    for (y0, y1) in ys:
+        for (x0, x1) in xs:
+            # Shave a few pixels so no gutter edge survives.
+            cell = img.crop((round(x0) + 4, round(y0) + 4, round(x1) - 4, round(y1) - 4))
             w, h = cell.size
             if w / h > 2 / 3:  # too wide: crop sides
                 nw = round(h * 2 / 3); cell = cell.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
