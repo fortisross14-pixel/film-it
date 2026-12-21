@@ -3,6 +3,8 @@
 
 import type { Archetype, DeliveryStrictness, ExpectationWeights, GenreId, Grade, Rarity, TalentPackId } from './types';
 
+export interface EventFx { cost?: number; weeks?: number; money?: number; bond?: number; fatigue?: number; buzz?: number; critics?: number }
+
 export const TUNING = {
   /** Portrait art: the strongest skill picks the expression when at least this high, else calm. */
   portraits: { expressiveSkill: 70 },
@@ -186,6 +188,31 @@ export const TUNING = {
 
   /** An achieved ambition pays this into the studio money ($K). */
   ambitionReward: 400,
+
+  /**
+   * Production events: a small chance each shooting week of a situation with two choices.
+   * Option 0 is the active choice, option 1 the default if you ignore it. Effects: cost (share of
+   * budget), weeks (each also costs a crew week), money back (share of budget), bond, fatigue
+   * (all cast), buzz and critics points at the premiere.
+   */
+  events: {
+    chance: 0.22,
+    minWeek: 2,
+    maxPerFilm: 3,
+    tiredAt: 40,
+    financingAt: 0.75,
+    fx: {
+      executive: [{ cost: 0.01, buzz: 4 }, { bond: 4 }],
+      storm: [{ weeks: 1 }, { cost: 0.015, critics: -1 }],
+      improv: [{ critics: 3, buzz: -2 }, {}],
+      supporting: [{ cost: 0.01, critics: 2, bond: 5 }, {}],
+      composer: [{ cost: 0.03, critics: 2, buzz: 3 }, {}],
+      financing: [{ money: 0.08, critics: -3 }, {}],
+      tired: [{ weeks: 1, fatigue: -25 }, { fatigue: 8, bond: -4 }],
+      testScreening: [{ weeks: 1, buzz: 4 }, { critics: 2, buzz: -3 }],
+      press: [{ buzz: 5, fatigue: 6 }, { bond: 5 }],
+    } as Record<string, [EventFx, EventFx]>,
+  },
 
   /** The Showman ('crowd' specialty): buzz and audience. */
   crowd: { buzz: 15, publicBonus: 4 },

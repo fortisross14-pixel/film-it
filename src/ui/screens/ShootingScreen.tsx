@@ -19,9 +19,10 @@ import { actionById } from '../../engine/data/actions';
 import { describeBeat, money } from '../../engine/format';
 import { layout, participants } from '../../engine/script';
 import { postSummary } from '../../engine/post';
+import { describeFx, eventById, eventFx } from '../../engine/events';
 import {
   METERS, chooseVersion, chosenTake, crewWeekCost, doWeek, predictMeters, setFit, shootWeekCost, shootingBlockers, takeScore,
-  tryAgain, weeksLeft, weeksUsed, wrapShooting, budgetLeftShooting, type ShootResult,
+  resolveEvent, tryAgain, weeksLeft, weeksUsed, wrapShooting, budgetLeftShooting, type ShootResult,
 } from '../../engine/shooting';
 
 const METER_LABEL: Record<Meter, string> = { pace: 'Pace', chemistry: 'Chemistry', dialogue: 'Dialogue' };
@@ -223,6 +224,7 @@ export function ShootingScreen() {
           <ShootStage key={st.pending.versions[0].id} p={p} pending={st.pending} onPick={(id) => apply(chooseVersion(p, id))} onRetry={() => { const sid = st.pending!.sceneId; if (apply(tryAgain(p))) setFlow({ kind: 'shoot', sceneId: sid }); }} />
         </Sheet>
       )}
+      {st.event && !st.pending && !result && !review.readOnly && <EventSheet film={film} onChoose={(c) => apply(resolveEvent(p, c))} />}
       {toast.node}
 
       <div className="nle-status">
@@ -237,6 +239,26 @@ export function ShootingScreen() {
         </ActionBar>
       </div>
     </>
+  );
+}
+
+/** A production event: two choices with their effects; leaving it applies the second. */
+function EventSheet({ film, onChoose }: { film: Film; onChoose: (c: 0 | 1) => void }) {
+  const ev = eventById(film.shooting!.event!.id);
+  if (!ev) return null;
+  const crew = crewWeekCost(film);
+  return (
+    <Sheet title={ev.title} kicker="On set this week" onClose={() => onChoose(1)}>
+      <p className="event-text">{ev.text}</p>
+      <div className="event-choices">
+        {([0, 1] as const).map((c) => (
+          <button key={c} className={`event-choice ${c === 0 ? 'primary' : ''}`} onClick={() => onChoose(c)}>
+            <strong>{ev.options[c]}</strong>
+            <span className="event-fx">{describeFx(film, eventFx(ev.id, c), crew).map((t) => <span key={t} className="tag">{t}</span>)}</span>
+          </button>
+        ))}
+      </div>
+    </Sheet>
   );
 }
 

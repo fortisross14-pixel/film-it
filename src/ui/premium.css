@@ -327,3 +327,10 @@ button.primary:active:not(:disabled) { transform: translateY(2px); box-shadow: i
 .chart-card .panel-title, .chart-card .panel-title .icon { color: inherit; }
 .awards-label .laurels { width: 120px !important; height: 92px !important; }
 .awards-label .laurels .kicker { font-size: 0.62rem; letter-spacing: 0.12em; }
+
+/* ---- Production events ---- */
+.event-text { font-size: 1.05rem; margin: 0 0 10px; }
+.event-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.event-choice { display: grid; gap: 6px; text-align: left; padding: 12px 14px; min-height: 72px; }
+.event-fx { display: flex; flex-wrap: wrap; gap: 4px; }
+.event-fx .tag { text-transform: none; letter-spacing: 0; }

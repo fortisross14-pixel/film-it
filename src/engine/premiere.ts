@@ -99,7 +99,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   const kind = kindById(film.contract.kind)?.fx ?? {};
   const perks = film.perks ?? [];
   const criticsRating = Math.round(clamp(curve(rate(factors, T.criticsWeights)) - boredom * T.boredomCritics - post.overproduction + noise()
-    + darling * TUNING.directors.festivalCritics + fx.critics + (kind.critics ?? 0) + (perks.includes('auteur') ? TUNING.titles.auteurCritics : 0)));
+    + darling * TUNING.directors.festivalCritics + fx.critics + (kind.critics ?? 0) + (perks.includes('auteur') ? TUNING.titles.auteurCritics : 0) + (film.eventFx?.critics ?? 0)));
   const festivalCut = darling * TUNING.directors.festivalThresholdCut + (perks.includes('festivalDarling') ? TUNING.titles.festivalCut : 0);
   const festivalOdds = kind.festival ?? 1;
 
@@ -109,7 +109,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   const poster = posterScore(film, history);
   const pe = posterEffect(poster.total);
   const level = marketingLevel(film);
-  const buzz = Math.round(clamp(T.buzzBase + topStar * T.buzzStar + hype * T.buzzTopic + charming * T.buzzCharming + pe.buzz + fx.buzz + showman * TUNING.crowd.buzz + (kind.buzz ?? 0)));
+  const buzz = Math.round(clamp(T.buzzBase + topStar * T.buzzStar + hype * T.buzzTopic + charming * T.buzzCharming + pe.buzz + fx.buzz + showman * TUNING.crowd.buzz + (kind.buzz ?? 0) + (film.eventFx?.buzz ?? 0)));
 
   // Box office: opening from market × buzz (× a little critics), legs from the public.
   const c = film.contract;

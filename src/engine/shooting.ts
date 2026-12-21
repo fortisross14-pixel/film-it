@@ -21,6 +21,7 @@ import { directorById } from './data/directors';
 import { affinityBonus, specialtyScale } from './director';
 import { shootCeiling, underCeiling } from './ceilings';
 import { withRng } from './profile';
+import { applyEvent, rollEvent } from './events';
 import { budgetScale, genreTarget, participants, sceneProfile, spent } from './script';
 
 export type ShootResult = { ok: true; profile: Profile } | { ok: false; reason: string };
@@ -233,8 +234,30 @@ const addFatigue = (st: ShootingState, ids: string[], amountRaw: number, film: F
   return fatigue;
 };
 
-/** Spend one production week on an activity. */
-export function doWeek(p: Profile, action: WeekAction): ShootResult {
+/** Spend one production week on an activity. An open production event takes its default first. */
+export function doWeek(p0: Profile, action: WeekAction): ShootResult {
+  const f0 = p0.activeFilm;
+  const p = f0?.shooting?.event ? { ...p0, activeFilm: applyEvent(f0, 1, crewWeekCost(f0)) } : p0;
+  const r = doWeekInner(p, action);
+  return r.ok && action.kind !== 'shoot' ? withEventRoll(r.profile) : r;
+}
+
+/** Maybe start a production event after the week that just ended. */
+function withEventRoll(p: Profile): ShootResult {
+  const f = p.activeFilm;
+  if (!f?.shooting) return { ok: true, profile: p };
+  const st = rollEvent(f, f.shooting, weeksUsed(f));
+  return { ok: true, profile: st === f.shooting ? p : { ...p, activeFilm: { ...f, shooting: st } } };
+}
+
+/** Decide on the open production event. */
+export function resolveEvent(p: Profile, choice: 0 | 1): ShootResult {
+  const film = p.activeFilm;
+  if (!film?.shooting?.event) return fail('Nothing to decide');
+  return { ok: true, profile: { ...p, activeFilm: applyEvent(film, choice, crewWeekCost(film)) } };
+}
+
+function doWeekInner(p: Profile, action: WeekAction): ShootResult {
   const film = p.activeFilm;
   if (!film || film.phase !== 'shooting') return fail('Not shooting');
   const st = stateOf(film);
@@ -344,7 +367,7 @@ export function chooseVersion(p: Profile, takeId: string): ShootResult {
   const scenes = film.scenes.map((s) =>
     s.id === pending.sceneId ? { ...s, takes: [...s.takes, ...pending.versions], chosenTakeId: take.id, setId: pending.setId } : s,
   );
-  return { ok: true, profile: { ...p, activeFilm: { ...film, scenes, shooting: { ...film.shooting!, pending: undefined } } } };
+  return withEventRoll({ ...p, activeFilm: { ...film, scenes, shooting: { ...film.shooting!, pending: undefined } } });
 }
 
 /** Discard the pending shoot's versions keeping the scene's previous choice ("try again"). */
@@ -353,7 +376,7 @@ export function tryAgain(p: Profile): ShootResult {
   const pending = film?.shooting?.pending;
   if (!film || !pending) return fail('Nothing to discard');
   const scenes = film.scenes.map((s) => (s.id === pending.sceneId ? { ...s, takes: [...s.takes, ...pending.versions] } : s));
-  return { ok: true, profile: { ...p, activeFilm: { ...film, scenes, shooting: { ...film.shooting!, pending: undefined } } } };
+  return withEventRoll({ ...p, activeFilm: { ...film, scenes, shooting: { ...film.shooting!, pending: undefined } } });
 }
 
 export const chosenTake = (scene: Scene) => scene.takes.find((t) => t.id === scene.chosenTakeId);
@@ -369,7 +392,8 @@ export function shootingBlockers(film: Film): string[] {
 
 /** Wrap: filler is shot in one block (one week, mediocre) and the film moves to post. */
 export function wrapShooting(p: Profile): ShootResult {
-  const film = p.activeFilm;
+  const f0 = p.activeFilm;
+  const film = f0?.shooting?.event ? applyEvent(f0, 1, crewWeekCost(f0)) : f0;
   if (!film || film.phase !== 'shooting') return fail('Not shooting');
   const blockers = shootingBlockers(film);
   if (blockers.length) return fail(blockers[0]);

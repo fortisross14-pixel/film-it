@@ -322,6 +322,10 @@ export interface ShootingState {
   shoots: Record<string, number>;
   /** Revealed hidden chemistry per actor pair key. */
   revealedPairs: Record<string, number>;
+  /** A production event waiting for a decision (see events.ts). */
+  event?: { id: string; week: number };
+  /** Events that already happened on this film. */
+  eventsSeen?: string[];
   pending?: PendingShoot;
   log: { week: number; text: string }[];
 }
@@ -457,6 +461,8 @@ export interface Film {
   masteryBonus?: number;
   /** Title perks active when the film started. */
   perks?: string[];
+  /** Premiere effects of production events and the release plan: buzz and critics points. */
+  eventFx?: { buzz: number; critics: number };
   phase: FilmPhase;
   runtime: number;
   topicId?: string;
