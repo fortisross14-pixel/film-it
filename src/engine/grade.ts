@@ -154,7 +154,8 @@ export function gradeFilm(film: Film, results: FilmResults, _history: FilmRecord
 
   const weeksLate = Math.max(0, weeksUsed(film) - c.deadlineWeeks);
   const overBudgetPct = ((totalSpent - c.budget) / c.budget) * 100;
-  const d = applyDelivery(Math.min(100, sat + bonusPoints), weeksLate, overBudgetPct, c.delivery);
+  const fav = film.perks?.includes('studioFavorite') ? TUNING.titles.favoriteDelivery : 1;
+  const d = applyDelivery(Math.min(100, sat + bonusPoints), weeksLate, overBudgetPct, { late: c.delivery.late * fav, overBudget: c.delivery.overBudget * fav });
   const score = Math.round(d.final);
 
   const cutFilm = { ...film, scenes: film.scenes.filter((s) => !s.cut) };

@@ -231,13 +231,17 @@ export interface Contract {
   boxOfficeTarget: number;
   /** Marketing budget the studio puts behind the film, $K (studio money, not ours). */
   marketing?: number;
+  /** What kind of project this is (adaptation, holiday release, streaming…), see data/kinds.ts. */
+  kind?: string;
+  /** Why the studio is making it, and why it wants you. */
+  pitch?: { why: string; you: string };
   /** Set when this brief is a sequel to one of your hits. */
   sequelOf?: { filmId: string; franchise: string; number: number; topicId?: string; leadActorId?: string };
   difficulty: number; // 1–5 stars
   /** Career level this brief belongs to (1–10). Bigger studios and budgets higher up. */
   level: number;
   /** Where it sits on the board: at your level, a safe step down, a stretch up, or a locked teaser. */
-  tag?: 'match' | 'safe' | 'stretch' | 'teaser';
+  tag?: 'match' | 'safe' | 'stretch' | 'teaser' | 'tailored' | 'landmark';
   /** Teasers show what a good grade opens up; they can't be accepted. */
   locked?: boolean;
   /** Director's fee at a C, $K. Scaled by the grade. */
@@ -449,6 +453,10 @@ export interface Film {
   directorName?: string;
   /** The director's level when the film started: every preview and the final result use it. */
   directorLevel?: number;
+  /** Genre mastery bonus (quality points) the director brought to this film. */
+  masteryBonus?: number;
+  /** Title perks active when the film started. */
+  perks?: string[];
   phase: FilmPhase;
   runtime: number;
   topicId?: string;
@@ -510,6 +518,17 @@ export interface Career {
   confidence?: number;
   /** Studios that stopped working with this director after a flop. */
   burnedStudios?: string[];
+  /** Genre mastery 0–100, earned by making films in a genre (close genres learn a little). */
+  mastery?: Partial<Record<GenreId, number>>;
+  /** Reputation built film by film: box office, reviews, delivering on time and on spec (0–100 each). */
+  rep?: { commercial: number; critical: number; reliability: number };
+  /** Career titles in the order earned (see reputation.ts). */
+  titles?: string[];
+  /** Titles whose perks are active (at most TUNING.titles.maxActive). */
+  activeTitles?: string[];
+  /** An optional ambition chosen at the start (see reputation.ts), and whether it was achieved. */
+  ambition?: string;
+  ambitionDone?: boolean;
   level: number;
   /** Highest level reached. */
   topLevel: number;

@@ -29,7 +29,7 @@ const NEIGHBOURS: Record<GenreId, GenreId[]> = {
 
 export function genreCloseness(a: GenreId, b: GenreId): number {
   if (a === b) return 1;
-  return NEIGHBOURS[a].includes(b) ? 0.5 : 0;
+  return NEIGHBOURS[a]?.includes(b) ? 0.5 : 0;
 }
 
 /** Build a GenreMap from a partial, filling the rest with a default. */

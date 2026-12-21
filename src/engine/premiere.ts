@@ -19,6 +19,7 @@ import { GENRE_IDS } from './data/genres';
 import { marketingLevel, posterEffect, posterScore } from './marketing';
 import { directorById } from './data/directors';
 import { specialtyScale } from './director';
+import { kindById } from './data/kinds';
 
 const P = () => TUNING.premiere;
 const clamp = (n: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
@@ -95,9 +96,12 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   const showman = specialtyScale(directorById(film.directorId), 'crowd', 1);
   const publicRating = Math.round(clamp(curve(rate(factors, publicWeights), true) - boredom * T.boredomPublic + charming * 2 + showman * TUNING.crowd.publicBonus + noise()));
   const darling = specialtyScale(directorById(film.directorId), 'festival', 1);
+  const kind = kindById(film.contract.kind)?.fx ?? {};
+  const perks = film.perks ?? [];
   const criticsRating = Math.round(clamp(curve(rate(factors, T.criticsWeights)) - boredom * T.boredomCritics - post.overproduction + noise()
-    + darling * TUNING.directors.festivalCritics + fx.critics));
-  const festivalCut = darling * TUNING.directors.festivalThresholdCut;
+    + darling * TUNING.directors.festivalCritics + fx.critics + (kind.critics ?? 0) + (perks.includes('auteur') ? TUNING.titles.auteurCritics : 0)));
+  const festivalCut = darling * TUNING.directors.festivalThresholdCut + (perks.includes('festivalDarling') ? TUNING.titles.festivalCut : 0);
+  const festivalOdds = kind.festival ?? 1;
 
   // Buzz: stars, topic hype, charm.
   const topStar = Math.max(0, ...film.roles.map((r) => r.actor?.starPower ?? 0));
@@ -105,13 +109,13 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   const poster = posterScore(film, history);
   const pe = posterEffect(poster.total);
   const level = marketingLevel(film);
-  const buzz = Math.round(clamp(T.buzzBase + topStar * T.buzzStar + hype * T.buzzTopic + charming * T.buzzCharming + pe.buzz + fx.buzz + showman * TUNING.crowd.buzz));
+  const buzz = Math.round(clamp(T.buzzBase + topStar * T.buzzStar + hype * T.buzzTopic + charming * T.buzzCharming + pe.buzz + fx.buzz + showman * TUNING.crowd.buzz + (kind.buzz ?? 0)));
 
   // Box office: opening from market × buzz (× a little critics), legs from the public.
   const c = film.contract;
   const opening = c.budget * T.openingShare * T.genreMarket[c.genre] * T.ratingMarket[c.rating]
     * (T.openingBuzzBase + buzz / 100) * (T.criticsEffectBase + criticsRating * T.criticsEffectPer)
-    * pe.opening * TUNING.marketing.openingMult[level] * fx.opening;
+    * pe.opening * TUNING.marketing.openingMult[level] * fx.opening * (kind.opening ?? 1);
   let retention = T.retentionBase + publicRating * T.retentionPerPublic;
   if (c.budget <= T.sleeperBudgetMax && publicRating >= T.sleeperPublicMin) retention += T.sleeperBonus;
   const weekly: number[] = [];
@@ -150,7 +154,7 @@ export function computeResults(rng: Rng, film: Film, history: FilmRecord[] = [])
   };
 
   // Festivals: reachable early for small films with strong critics.
-  if (c.budget <= T.festivalBudgetMax ? criticsRating >= T.festivalNomCritics - festivalCut && rng.chance(T.festivalNomChance) : criticsRating >= T.bigFilmFestivalCritics - festivalCut && rng.chance(T.bigFilmFestivalChance)) {
+  if (c.budget <= T.festivalBudgetMax ? criticsRating >= T.festivalNomCritics - festivalCut && rng.chance(Math.min(0.9, T.festivalNomChance * festivalOdds)) : criticsRating >= T.bigFilmFestivalCritics - festivalCut && rng.chance(Math.min(0.9, T.bigFilmFestivalChance * festivalOdds))) {
     const name = `Festival: ${rng.pick(FESTIVALS)}`;
     nominations.push(name);
     if (criticsRating >= T.festivalWinCritics - festivalCut && rng.chance(0.5 + (criticsRating - T.festivalWinCritics) / 40)) wins.push(name);

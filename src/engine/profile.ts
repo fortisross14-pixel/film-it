@@ -9,6 +9,7 @@ import { TOPIC_PACKS } from './data/topics';
 import { FILM_TITLE_PARTS } from './data/studios';
 import { generateStartRoster } from './data/actors';
 import { generateBoard } from './contracts';
+import { activePerks, masteryBonus } from './reputation';
 
 export function newProfile(name: string, seed = Date.now() >>> 0): Profile {
   const rng = createRng(seed);
@@ -51,7 +52,11 @@ export function withRng<T>(p: Profile, fn: (rng: ReturnType<typeof createRng>) =
 export function refreshBoard(p: Profile): Profile {
   if (!p.career) return { ...p, contractBoard: [] };
   const c = p.career;
-  const { profile, value } = withRng(p, (rng) => generateBoard(rng, { level: c.level, lastGrade: c.lastGrade, genres: p.unlocks.genres, avoidStudios: c.burnedStudios }));
+  const { profile, value } = withRng(p, (rng) => generateBoard(rng, {
+    level: c.level, lastGrade: c.lastGrade, genres: p.unlocks.genres, avoidStudios: c.burnedStudios,
+    mastery: c.mastery, perks: activePerks(c),
+    lastTitle: p.filmography.filter((r) => r.careerId === c.id).at(-1)?.film.title,
+  }));
   return { ...profile, contractBoard: value };
 }
 
@@ -78,6 +83,8 @@ export function startFilm(p: Profile, contractId: string, directorIdArg?: string
     directorId,
     directorName: p.career?.name ?? p.name,
     directorLevel: p.directors[directorId]?.level ?? 1,
+    masteryBonus: masteryBonus(p.career, contract.genre),
+    perks: activePerks(p.career),
     upgrades: [...p.unlocks.upgrades],
     franchise: contract.sequelOf ? { name: contract.sequelOf.franchise, number: contract.sequelOf.number } : undefined,
     phase: 'script',

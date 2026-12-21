@@ -62,7 +62,7 @@ const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 export function sequelContract(rng: Rng, film: Film, level: number): Contract {
   const franchise = film.franchise?.name ?? film.title;
   const number = (film.franchise?.number ?? 1) + 1;
-  const base = generateContract(rng, level, { archetype: film.contract.archetype, genre: film.contract.genre });
+  const base = generateContract(rng, level, { archetype: film.contract.archetype, genre: film.contract.genre, kind: 'original' });
   const lead = film.roles.find((r) => r.type === 'main')?.actor;
   const budget = roundTo(film.contract.budget * Q().budgetMult, 500);
   const bonusGoals: Contract['bonusGoals'] = [
@@ -83,6 +83,11 @@ export function sequelContract(rng: Rng, film: Film, level: number): Contract {
     marketing: roundTo(budget * TUNING.marketing.shareOfBudget, 100),
     bonusGoals,
     rewards: { fee: Math.round((base.rewards.fee * Q().rewardMult) / 5) * 5 },
+    kind: undefined,
+    pitch: {
+      why: `"${film.title}" made ${film.contract.studio.name} money, and audiences want more.`,
+      you: number >= 3 ? `You built this franchise. Only you can take it further.` : `You made the first one. ${film.contract.studio.name} wants you back.`,
+    },
     sequelOf: { filmId: film.id, franchise, number, topicId: film.topicId, leadActorId: lead?.id },
   };
 }

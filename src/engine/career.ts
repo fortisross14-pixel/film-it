@@ -12,6 +12,7 @@ import { effectiveBoxOfficeTarget } from './marketing';
 import { withRng, refreshBoard } from './profile';
 import { grantTalentPack, unlockGenresForLevel } from './progression';
 import { directorById, randomDirectorName } from './data/directors';
+import { activePerks, ambitionById, updateStory } from './reputation';
 
 export type CareerResult = { ok: true; profile: Profile } | { ok: false; reason: string };
 const fail = (reason: string): CareerResult => ({ ok: false, reason });
@@ -43,7 +44,7 @@ export function enterCareer(p: Profile, careerId: string): CareerResult {
 }
 
 /** Start a new career (parking the loaded one). Up to TUNING.career.maxCareers run at once, one per director. */
-export function startCareer(p: Profile, directorId: string, now = Date.now(), name?: string): CareerResult {
+export function startCareer(p: Profile, directorId: string, now = Date.now(), name?: string, ambition?: string): CareerResult {
   if (!p.unlocks.directors.includes(directorId)) return fail('That profile is locked');
   const running = runningCareers(p);
   if (running.length >= C().maxCareers) return fail(`Up to ${C().maxCareers} careers at once: retire one first`);
@@ -53,6 +54,7 @@ export function startCareer(p: Profile, directorId: string, now = Date.now(), na
   const career: Career = {
     id, name: name?.trim() || randomName, directorId, startedAt: now, status: 'active', level: 1, topLevel: 1, films: 0, earnings: 0,
     grades: [], nominations: 0, wins: 0, boxOffice: 0, packsEarned: 0, confidence: TUNING.confidence.start, burnedStudios: [],
+    mastery: {}, titles: [], activeTitles: [], ...(ambitionById(ambition) ? { ambition } : {}),
   };
   const directors = { ...p.directors, [directorId]: { ...(p.directors[directorId] ?? { id: directorId, films: 0 }), id: directorId, level: 1 } };
   return { ok: true, profile: refreshBoard({ ...profile, career, directors }) };
@@ -82,6 +84,12 @@ export interface FilmOutcome {
   confidenceWhy: { text: string; delta: number }[];
   /** The studio that stopped working with this director after a flop. */
   burnedStudio?: string;
+  /** Career titles earned with this film. */
+  newTitles: string[];
+  /** The career's ambition was reached with this film (its reward is paid). */
+  ambitionReached: boolean;
+  masteryFrom: number;
+  masteryTo: number;
   /** The 10th film: the career is complete. */
   wrapped: boolean;
   levelFrom: number;
@@ -94,10 +102,11 @@ export const confidenceOf = (c: Career) => c.confidence ?? TUNING.confidence.sta
 export const confidenceBand = (v: number) => TUNING.confidence.bands.find(([min]) => v >= min)?.[1] ?? 'Out of work';
 
 /** How a delivered film moves the studios' confidence in its director. */
-export function confidenceChange(film: Film): { text: string; delta: number }[] {
+export function confidenceChange(film: Film, perks: string[] = []): { text: string; delta: number }[] {
   const C = TUNING.confidence;
   const grade = (film.grade ?? 'C') as Grade;
-  const out = [{ text: `Studio verdict ${grade}`, delta: C.byGrade[grade] }];
+  const soft = grade === 'F' && perks.includes('comeback');
+  const out = [{ text: `Studio verdict ${grade}${soft ? ' (Comeback Kid)' : ''}`, delta: Math.round(C.byGrade[grade] * (soft ? TUNING.titles.comebackF : 1)) }];
   const r = film.results;
   if (r) {
     const t = effectiveBoxOfficeTarget(film);
@@ -114,9 +123,12 @@ export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Da
   const c = p.career;
   const grade = film.grade as Grade;
   const C = TUNING.confidence;
-  const none: FilmOutcome = { fired: false, wrapped: false, levelFrom: c?.level ?? 1, levelTo: c?.level ?? 1, genresOpened: [], confidenceFrom: C.start, confidenceTo: C.start, confidenceWhy: [] };
+  const none: FilmOutcome = {
+    fired: false, wrapped: false, levelFrom: c?.level ?? 1, levelTo: c?.level ?? 1, genresOpened: [], confidenceFrom: C.start, confidenceTo: C.start, confidenceWhy: [],
+    newTitles: [], ambitionReached: false, masteryFrom: 0, masteryTo: 0,
+  };
   if (!c) return { profile: p, outcome: none };
-  const why = confidenceChange(film);
+  const why = confidenceChange(film, activePerks(c));
   const from = confidenceOf(c);
   const confidence = Math.max(0, Math.min(100, from + why.reduce((a, x) => a + x.delta, 0)));
   const fired = (grade === 'F' || grade === 'D') && confidence < C.endBelow;
@@ -138,16 +150,24 @@ export function recordFilm(p: Profile, film: Film, moneyEarned: number, now = Da
     boxOffice: c.boxOffice + (film.results?.boxOffice ?? 0),
     packsEarned: c.packsEarned + (pack ? 1 : 0),
   };
+  const story = updateStory(p, c, film);
+  const storied: Career = { ...career, mastery: story.career.mastery, rep: story.career.rep, titles: story.career.titles, activeTitles: story.career.activeTitles, ambitionDone: story.career.ambitionDone };
   const d = p.directors[c.directorId] ?? { id: c.directorId, level: 1, films: 0 };
-  let next: Profile = { ...p, career, directors: { ...p.directors, [c.directorId]: { ...d, level, films: d.films + 1 } } };
+  let next: Profile = {
+    ...p, career: storied, directors: { ...p.directors, [c.directorId]: { ...d, level, films: d.films + 1 } },
+    money: p.money + (story.ambitionReached ? TUNING.ambitionReward : 0),
+  };
   if (pack) next = grantTalentPack(next, pack);
   const g = unlockGenresForLevel(next, career.topLevel);
   next = g.profile;
-  const wrapped = !fired && career.films >= TUNING.ladder.maxFilms;
+  const wrapped = !fired && storied.films >= TUNING.ladder.maxFilms;
   next = fired ? endCareer(next, 'fired', now) : wrapped ? endCareer(next, 'wrapped', now) : refreshBoard(next);
   return {
     profile: next,
-    outcome: { fired, wrapped, levelFrom: c.level, levelTo: level, genresOpened: g.opened, pack, confidenceFrom: from, confidenceTo: confidence, confidenceWhy: why, burnedStudio },
+    outcome: {
+      fired, wrapped, levelFrom: c.level, levelTo: level, genresOpened: g.opened, pack, confidenceFrom: from, confidenceTo: confidence, confidenceWhy: why, burnedStudio,
+      newTitles: story.newTitles, ambitionReached: story.ambitionReached, masteryFrom: story.masteryFrom, masteryTo: story.masteryTo,
+    },
   };
 }
 

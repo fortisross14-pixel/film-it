@@ -12,6 +12,8 @@ import { GENRE_TONE } from './data/tones';
 import { STUDIOS } from './data/studios';
 import { TOPICS } from './data/topics';
 import { workingTitle } from './titles';
+import { CONTRACT_KINDS, sourceFor } from './data/kinds';
+import { genreName } from './data/genres';
 
 export const ARCHETYPE_NAMES: Record<Archetype, string> = {
   blockbuster: 'Blockbuster',
@@ -65,6 +67,8 @@ export interface GenerateOptions {
   genres?: GenreId[];
   /** Studios that won't make an offer (they stopped working with you). */
   avoidStudios?: string[];
+  /** Force a project kind (see data/kinds.ts). */
+  kind?: string;
 }
 
 export function generateContract(rng: Rng, levelArg: number, opts: GenerateOptions = {}): Contract {
@@ -113,7 +117,10 @@ export function generateContract(rng: Rng, levelArg: number, opts: GenerateOptio
   if (topicCandidates.length && rng.chance(0.6)) {
     bonusGoals.push({ kind: 'topic', topicId: rng.pick(topicCandidates).id, points: 3 });
   }
-  const boxOfficeTarget = roundTo(budget * T.boxOfficeMultiple[archetype], 500);
+  // Targets follow the genre's market: a drama isn't held to an action film's numbers.
+  const market = TUNING.premiere.genreMarket[genre] / T.marketNorm;
+  const baseTarget = budget * T.boxOfficeMultiple[archetype] * market;
+  const boxOfficeTarget = roundTo(baseTarget, 500);
   switch (archetype) {
     case 'award':
     case 'indie':
@@ -133,7 +140,21 @@ export function generateContract(rng: Rng, levelArg: number, opts: GenerateOptio
   if (tightness < 0.95) difficulty += 0.8;
   difficulty = Math.max(1, Math.min(5, Math.round(difficulty)));
 
-  const rewards = { fee: feeFor(level, difficulty) };
+  // ---- Project kind: why the studio makes it (drawn last so earlier draws stay stable) ----
+  const kinds = CONTRACT_KINDS.filter((k) => k.archetypes.includes(archetype) && (!k.genres || k.genres.includes(genre)) && (k.minLevel ?? 1) <= level);
+  const kind = (opts.kind && CONTRACT_KINDS.find((k) => k.id === opts.kind)) || (kinds.length ? rng.pick(kinds) : CONTRACT_KINDS[0]);
+  const why = rng.pick(kind.why)
+    .replace('{source}', sourceFor(genre, rng.int(0, 2)))
+    .replace('{n}', String(rng.int(2, 12)))
+    .replace('{studio}', studio.name)
+    .replace('{genre}', genreName(genre).toLowerCase());
+  const target = kind.fx.target ? roundTo(boxOfficeTarget * kind.fx.target, 500) : boxOfficeTarget;
+  if (kind.fx.target) {
+    const bo = bonusGoals.find((b) => b.kind === 'boxOffice');
+    if (bo && bo.kind === 'boxOffice') bo.min = roundTo(target * 1.5, 500);
+  }
+
+  const rewards = { fee: Math.round((feeFor(level, difficulty) * (kind.fx.fee ?? 1)) / 5) * 5 };
 
   return {
     id: makeId('con', rng),
@@ -151,7 +172,9 @@ export function generateContract(rng: Rng, levelArg: number, opts: GenerateOptio
     bonusGoals,
     weights: levelWeights(archetype, level),
     delivery: { ...TUNING.delivery[archetype] },
-    boxOfficeTarget,
+    boxOfficeTarget: target,
+    kind: kind.id,
+    pitch: { why, you: level <= 2 ? `${studio.name} is giving a new director a chance.` : `${studio.name} has been following your work.` },
     marketing: roundTo(budget * TUNING.marketing.shareOfBudget, 100),
     difficulty,
     level,
@@ -164,6 +187,22 @@ export interface BoardOptions {
   lastGrade?: Grade;
   genres?: GenreId[];
   avoidStudios?: string[];
+  /** The career's genre mastery (0–100): opens tailored and landmark briefs. */
+  mastery?: Partial<Record<GenreId, number>>;
+  /** Active title perks (Box Office King raises budgets). */
+  perks?: string[];
+  /** Title of the career's last film, for the pitch. */
+  lastTitle?: string;
+}
+
+/** Why the studio wants you, from your record. */
+function youLine(c: Contract, o: BoardOptions): string {
+  const m = o.mastery?.[c.genre] ?? 0;
+  const g = genreName(c.genre).toLowerCase();
+  if (c.tag === 'landmark') return `You're one of the best ${g} directors working. This is the film people will remember you for.`;
+  if (m >= TUNING.mastery.tailoredAt) return `${c.studio.name} wants a ${g} specialist, and your ${g} films got noticed.`;
+  if (o.lastTitle && c.level > 1) return `${c.studio.name} saw "${o.lastTitle}" and wants to work with you.`;
+  return c.pitch?.you ?? '';
 }
 
 /**
@@ -189,5 +228,41 @@ export function generateBoard(rng: Rng, o: BoardOptions): Contract[] {
   else if (level > 1) add(level - 1, 'safe');
   else add(level, 'match');
   if (level + L.teaserAhead <= L.maxLevel) add(level + L.teaserAhead, 'teaser', true);
-  return board;
+
+  // Specialists get offers made for them: a tailored brief in their best genre, and from a
+  // higher mastery a landmark project a level up. They replace the second 'match'.
+  const M = TUNING.mastery;
+  const best = Object.entries(o.mastery ?? {}).filter(([g]) => !o.genres || o.genres.includes(g as GenreId))
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0] as [GenreId, number] | undefined;
+  if (best && best[1] >= M.tailoredAt) {
+    const landmark = best[1] >= M.landmarkAt;
+    const lvl = landmark ? Math.min(L.maxLevel, level + 1) : level;
+    const epicOk = ['drama', 'action', 'fantasy', 'romance'].includes(best[0]);
+    const kind = landmark ? (lvl >= 5 && epicOk ? 'epic' : 'adaptation') : undefined;
+    const c = generateContract(rng, lvl, { genre: best[0], avoidStudios: o.avoidStudios, kind });
+    const budget = roundTo(c.budget * M.tailoredBudget, 500);
+    const scale = budget / c.budget;
+    const special: Contract = {
+      ...c,
+      tag: landmark ? 'landmark' : 'tailored',
+      budget,
+      boxOfficeTarget: roundTo(c.boxOfficeTarget * scale, 500),
+      marketing: roundTo((c.marketing ?? 0) * scale, 100),
+      rewards: { fee: Math.round((c.rewards.fee * M.tailoredFee) / 5) * 5 },
+    };
+    const i = board.findIndex((x, k) => k > 0 && x.tag === 'match');
+    board[i >= 0 ? i : 1] = special;
+  }
+
+  // Box Office King: studios trust you with more money.
+  const kingMult = o.perks?.includes('boxOfficeKing') ? TUNING.titles.boxOfficeKingBudget : 1;
+  return board.map((c) => {
+    const scaled = kingMult === 1 || c.locked ? c : {
+      ...c,
+      budget: roundTo(c.budget * kingMult, 500),
+      boxOfficeTarget: roundTo(c.boxOfficeTarget * kingMult, 500),
+      marketing: roundTo((c.marketing ?? 0) * kingMult, 100),
+    };
+    return { ...scaled, pitch: { why: scaled.pitch?.why ?? '', you: youLine(scaled, o) } };
+  });
 }

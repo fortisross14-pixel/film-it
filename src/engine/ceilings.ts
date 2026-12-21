@@ -18,4 +18,6 @@ export function shootCeiling(d: DirectorDef | undefined, set: FilmSet, genre: Ge
   return Math.round((dir + setCeiling(set)) / 2);
 }
 
-export const underCeiling = (raw: number, ceiling: number) => (raw * ceiling) / 100;
+/** Effective ceiling: softened by TUNING.gear.ceilingWeight so talent can beat modest gear. */
+export const softCeiling = (ceiling: number) => 100 - (100 - ceiling) * TUNING.gear.ceilingWeight;
+export const underCeiling = (raw: number, ceiling: number) => (raw * softCeiling(ceiling)) / 100;

@@ -11,6 +11,8 @@ export const TUNING = {
   saveVersion: 9,
 
   contracts: {
+    /** Box-office targets follow the genre's market size: target × (genreMarket / marketNorm). */
+    marketNorm: 0.85,
     runtimeOptions: [85, 90, 95, 100, 105, 110, 120, 130],
     runtimeTolerance: 5,
     /** Chance an offer is in one of the studio's favourite genres. */
@@ -148,7 +150,42 @@ export const TUNING = {
   /** Equipment ceilings: a set's tier caps the takes shot on it (averaged with the director's shooting ceiling). */
   gear: {
     setCeiling: { basic: 72, advanced: 86, premium: 100 },
+    /**
+     * How hard a ceiling bites: effective ceiling = 100 − (100 − ceiling) × weight. Below 1, a
+     * talented young director with basic gear can still make a great film; gear adds reliability.
+     */
+    ceilingWeight: 0.6,
   },
+
+  /** Genre mastery per career (0–100): gain per film by grade; close genres learn a share. */
+  mastery: {
+    gain: { A: 24, B: 18, C: 12, D: 6, F: 3 } satisfies Record<Grade, number>,
+    secondaryShare: 0.4,
+    closeShare: 0.25,
+    /** Quality points in that genre at 100 mastery (script and takes). */
+    bonusAt100: 8,
+    /** Tiers: lower bound and name. */
+    tiers: [[80, 'Genre master'], [60, 'Recognized expert'], [40, 'Specialist'], [20, 'Experienced'], [0, 'Newcomer']] as [number, string][],
+    /** From this mastery the board offers a tailored brief in the genre; from landmarkAt, a landmark project. */
+    tailoredAt: 40,
+    landmarkAt: 70,
+    tailoredBudget: 1.25,
+    tailoredFee: 1.2,
+  },
+
+  /** Career titles: at most this many perks active at once. */
+  titles: {
+    maxActive: 2,
+    boxOfficeKingBudget: 1.15,
+    festivalCut: 5,
+    actorsBond: 20,
+    favoriteDelivery: 0.7,
+    auteurCritics: 3,
+    comebackF: 0.6,
+  },
+
+  /** An achieved ambition pays this into the studio money ($K). */
+  ambitionReward: 400,
 
   /** The Showman ('crowd' specialty): buzz and audience. */
   crowd: { buzz: 15, publicBonus: 4 },

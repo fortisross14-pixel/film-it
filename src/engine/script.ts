@@ -503,7 +503,7 @@ export function scriptQuality(film: Film, director?: DirectorDef, level = 1): Qu
 
   const W = T.qualityWeights;
   const directorBonus = director
-    ? affinityBonus(director, film.contract.genre) + TUNING.directors.writerQualityBonus * specialtyScale(director, 'script', level)
+    ? affinityBonus(director, film.contract.genre) + (film.masteryBonus ?? 0) + TUNING.directors.writerQualityBonus * specialtyScale(director, 'script', level)
     : 0;
   const base = fit * W.fit + depth * W.depth + structure * W.structure + characters * W.characters + coherence * W.coherence + pacing * W.pacing;
   // An unfinished script (fewer than the minimum scenes) is scaled down.

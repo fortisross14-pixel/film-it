@@ -47,7 +47,7 @@ export type WeekAction =
 export function initShooting(film: Film): ShootingState {
   return {
     fatigue: Object.fromEntries(film.roles.map((r) => [r.id, 0])),
-    bond: 0,
+    bond: film.perks?.includes('actorsDirector') ? TUNING.titles.actorsBond : 0,
     fresh: 0,
     practice: Object.fromEntries(film.scenes.map((s) => [s.id, { pace: 0, dialogue: 0 }])),
     shoots: {},
@@ -162,7 +162,7 @@ export function predictMeters(film: Film, scene: Scene, set: FilmSet, focus: Met
   const shoots = st.shoots[scene.id] ?? 0;
   const cine = specialtyScale(director, 'shooting', level);
   const retake = Math.min(shoots, T().retakeBonusCap) * T().retakeBonus * (cine ? T().cinematographerRetake : 1);
-  const directorAdd = affinityBonus(director, film.contract.genre) + cine * T().cinematographerBase;
+  const directorAdd = affinityBonus(director, film.contract.genre) + (film.masteryBonus ?? 0) + cine * T().cinematographerBase;
   const fresh = 1 + st.fresh;
 
   const ceiling = shootCeiling(director, set, film.contract.genre);
