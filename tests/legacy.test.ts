@@ -142,7 +142,7 @@ describe('poster art by production size', () => {
 });
 
 import { existsSync } from 'node:fs';
-import { CLASSICS, classicsFor } from '../src/engine/data/classics';
+import { classicsFor } from '../src/engine/data/classics';
 describe('classic posters', () => {
   it('every classic offered has its painting; ones waiting for art are not offered', () => {
     for (const k of CLASSICS) {
