@@ -2,6 +2,7 @@
 // designer's choices — title font/size, director credit, billed star names, a lineup
 // of star faces and a frame. Deterministic per seed. Commissioned art can replace the
 // background via `art`.
+import { posterArt } from '../posterArt';
 import type { Actor, GenreId, PosterDesign, PosterFont, PosterSize, PosterStyle } from '../../engine/types';
 import { createRng } from '../../engine/rng';
 import { Face } from './Face';
@@ -75,6 +76,8 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
   const rng = createRng(hash(seedKey));
   const p = PAL[motif];
   const id = `g${hash(seedKey)}`;
+  // A painted background for the genre when the game has some (see posterArt.ts).
+  const painted = posterArt(genre, hash(`${seed ?? ''}|${design?.seed ?? ''}`));
   const font = FONT_FAMILY[design?.titleFont ?? 'epic'];
   const baseSize = TITLE_SIZE[design?.titleSize ?? 'm'];
   const faces = credits?.faces ?? [];
@@ -109,6 +112,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
         <filter id={`${id}glow`}><feGaussianBlur stdDeviation="2" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
       </defs>
       <rect width="200" height="300" fill={`url(#${id}s)`} />
+      {painted ? <image href={painted} x="0" y="0" width="200" height="300" preserveAspectRatio="xMidYMid slice" /> : <>
       {stars.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={r} fill="#fff" opacity={0.7} />)}
       {(motif === 'scifi' || motif === 'drama' || motif === 'fantasy') && (
         <>
@@ -157,6 +161,7 @@ export function Poster({ title, genre, seed, width = 200, art, showTitle = true,
           <path d="M-6 -10 H6 L7 6 H-7 Z" fill={p.accent} />
         </g>
       )}
+      </>}
       {faces.map((a, i) => (
         <g key={a.id} transform={`translate(${faceX0 + i * faceSize * 0.82} ${faces.length <= 1 ? 70 : 92 + (i % 2) * 8})`}>
           <Face actor={a} size={faceSize} />
