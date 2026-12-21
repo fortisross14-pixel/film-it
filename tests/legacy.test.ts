@@ -141,7 +141,8 @@ describe('poster art by production size', () => {
   });
 });
 
-import { existsSync } from 'node:fs';
+const ART = new Set(Object.keys(import.meta.glob('../src/assets/posters/*/masterpiece/*.webp')).map((f) => f.replace('../', '')));
+const existsSync = (f: string) => ART.has(f);
 import { classicsFor } from '../src/engine/data/classics';
 describe('classic posters', () => {
   it('every classic offered has its painting; ones waiting for art are not offered', () => {
