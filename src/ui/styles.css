@@ -653,3 +653,5 @@ button.record { font-size: 1.1rem; letter-spacing: 0.08em; }
 .paper .card.film-card-player { background: radial-gradient(ellipse at 50% 30%, #3a2c22, #120d0a); color: var(--chrome-text); text-align: center; display: grid; gap: 12px; min-height: 320px; align-content: center; }
 .film-card-title { font-family: var(--display); font-size: clamp(2rem, 5vw, 3.6rem); letter-spacing: 0.1em; text-transform: uppercase; color: #f6dfa6; animation: reveal-pop 0.8s ease-out; }
 .career-line { margin: 0; }
+.update-banner { position: sticky; top: 0; z-index: 60; background: #1f3d5a; color: #fff; padding: 8px 16px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: center; }
+.update-banner button { padding: 4px 12px; min-height: 0; }

@@ -1,4 +1,6 @@
 import { GameProvider, useGame } from './store';
+import { UpdateBanner } from './pwa';
+import { saves } from './persist';
 import { TitleScreen } from './screens/TitleScreen';
 import { StudioScreen } from './screens/StudioScreen';
 import { CareerScreen } from './screens/CareerScreen';
@@ -16,6 +18,7 @@ function Router() {
 export function App() {
   return (
     <GameProvider>
+      <UpdateBanner beforeReload={() => saves().flush()} />
       <Router />
     </GameProvider>
   );

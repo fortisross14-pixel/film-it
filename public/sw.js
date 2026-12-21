@@ -1,7 +1,7 @@
 // Film it! service worker: makes the game installable and playable offline.
 // Pages: network first (so updates arrive), cached copy when offline.
 // Assets (hashed JS/CSS, art, fonts): cache first.
-const CACHE = 'film-it-v1';
+const CACHE = 'film-it-v2';
 const SCOPE = self.registration.scope;
 
 self.addEventListener('install', (e) => {
@@ -21,10 +21,12 @@ self.addEventListener('fetch', (e) => {
   const sameScope = req.url.startsWith(SCOPE);
   const isFont = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (!sameScope && !isFont) return;
+  // The game's own version check: always straight to the network.
+  if (url.searchParams.has('v')) return;
 
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(SCOPE, copy));
